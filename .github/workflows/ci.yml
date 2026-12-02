@@ -11,7 +11,7 @@ on:
       api_base_url:
         description: "API base URL including /api"
         required: false
-        default: "http://10.0.2.2:8000/api"
+        default: "https://veristock-one-ul54.onrender.com/api"
         type: string
 
 permissions:
