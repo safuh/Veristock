@@ -178,3 +178,31 @@ def test_malformed_refresh_token_is_rejected(client: TestClient) -> None:
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "invalid_refresh_token"
+
+
+
+def test_email_identifier_is_normalized_for_registration_and_login(client: TestClient) -> None:
+    registered = client.post(
+        "/api/auth/register",
+        json={"identifier": "  Alice.Example@Example.COM  ", "password": "correct-password"},
+    )
+    assert registered.status_code == 201
+
+    logged_in = client.post(
+        "/api/auth/browser/login",
+        json={"identifier": "alice.example@example.com", "password": "correct-password"},
+    )
+    assert logged_in.status_code == 200
+
+
+def test_duplicate_email_is_case_insensitive(client: TestClient) -> None:
+    first = client.post(
+        "/api/auth/register",
+        json={"identifier": "Alice@Example.com", "password": "correct-password"},
+    )
+    second = client.post(
+        "/api/auth/register",
+        json={"identifier": " alice@example.COM ", "password": "correct-password"},
+    )
+    assert first.status_code == 201
+    assert second.status_code == 409

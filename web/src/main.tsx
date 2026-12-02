@@ -120,10 +120,15 @@ function App() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier: email, password })
+        body: JSON.stringify({ identifier: email.trim().toLowerCase(), password })
       });
       const data = await response.json() as { access_token?: string } & ApiErrorPayload;
-      if (!response.ok || !data.access_token) throw new Error(apiErrorMessage(data, "Sign-in failed"));
+      if (!response.ok || !data.access_token) {
+        const message = data.error?.code === "invalid_credentials"
+          ? "Email or password is incorrect. Check your details, or use the same email and password you chose when registering."
+          : apiErrorMessage(data, "Sign-in failed");
+        throw new Error(message);
+      }
       setToken(data.access_token);
       await loadIdentity(data.access_token);
     } catch (reason) {

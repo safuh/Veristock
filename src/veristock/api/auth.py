@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ..auth import (
@@ -30,6 +30,12 @@ class CredentialsRequest(BaseModel):
 
     identifier: str = Field(min_length=1)
     password: str = Field(min_length=1)
+
+    @field_validator("identifier")
+    @classmethod
+    def normalize_identifier(cls, value: str) -> str:
+        """Normalize email-style identifiers consistently for registration and login."""
+        return value.strip().casefold()
 
 
 class TokenRequest(BaseModel):
