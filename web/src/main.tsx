@@ -289,7 +289,7 @@ function Login(props: {
       <div className="hero-data-card data-card-one"><span>STOCK VISIBILITY</span><strong>REAL-TIME</strong><div className="mini-bars"><i/><i/><i/><i/><i/><i/><i/><i/></div></div>
       <div className="hero-data-card data-card-two"><span>FIELD OPERATIONS</span><strong>{slides[slide].icon} &nbsp;CONNECTED</strong><small>Web · Android · Secure online sync</small></div>
       <div className="auth-slide-controls">{slides.map((item, index) => <button key={item.tag} aria-label={`Show feature ${index + 1}`} className={slide === index ? "active" : ""} onClick={() => setSlide(index)} />)}</div>
-      <footer className="auth-showcase-foot"><span>BUILT FOR THE REAL WORLD.</span><a className="android-download" href="https://github.com/safuh/Veristock/releases/download/android-v0.1.0-beta.2/veristock-android.apk" target="_blank" rel="noreferrer">DOWNLOAD ANDROID APP <b>↓ APK</b></a><a className="handbook-link" href="/user-handbook.md" target="_blank" rel="noreferrer">USER HANDBOOK ↗</a><span>VERISTOCK ONE <b>© 2026</b></span></footer>
+      <footer className="auth-showcase-foot"><span>BUILT FOR THE REAL WORLD.</span><a className="handbook-link" href="/user-handbook.md" target="_blank" rel="noreferrer">USER HANDBOOK ↗</a><span>VERISTOCK ONE <b>© 2026</b></span></footer>
     </section>
     <section className="auth-form-stage">
       <div className="auth-card">
