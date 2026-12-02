@@ -29,9 +29,7 @@ from veristock.identity.models import User
 from veristock.invitations.models import OrganizationInvitation
 
 router = APIRouter(prefix="/invitations", tags=["invitations"])
-InvitationManager = Annotated[
-    Organization, Depends(require_permission("employee.invite"))
-]
+InvitationManager = Annotated[Organization, Depends(require_permission("employee.invite"))]
 
 
 class InvitationCreate(BaseModel):
@@ -62,6 +60,7 @@ class InvitationAccept(BaseModel):
 
 class InvitationAccepted(BaseModel):
     subject: str
+    identifier: str
     organization_id: str
     membership_id: str
     role_code: str
@@ -80,41 +79,52 @@ async def create_invitation(
 ) -> InvitationCreated:
     """Create a 72-hour single-use invite; return its secret once for delivery."""
     email = payload.email
-    role = await session.scalar(select(Role).where(
-        Role.code == payload.role_code,
-        Role.scope == organization.kind,
-    ))
+    role = await session.scalar(
+        select(Role).where(
+            Role.code == payload.role_code,
+            Role.scope == organization.kind,
+        )
+    )
     if role is None:
         raise HTTPException(status_code=422, detail="Role is not valid for this organization")
     if role.code == "platform_owner":
-        owner_grant = await session.scalar(select(MembershipRole.id).join(
-            OrganizationMembership, OrganizationMembership.id == MembershipRole.membership_id
-        ).join(Role, Role.id == MembershipRole.role_id).where(
-            OrganizationMembership.user_id == inviter.id,
-            OrganizationMembership.organization_id == organization.id,
-            OrganizationMembership.status == "active",
-            Role.code == "platform_owner",
-        ))
+        owner_grant = await session.scalar(
+            select(MembershipRole.id)
+            .join(OrganizationMembership, OrganizationMembership.id == MembershipRole.membership_id)
+            .join(Role, Role.id == MembershipRole.role_id)
+            .where(
+                OrganizationMembership.user_id == inviter.id,
+                OrganizationMembership.organization_id == organization.id,
+                OrganizationMembership.status == "active",
+                Role.code == "platform_owner",
+            )
+        )
         if owner_grant is None:
-            raise HTTPException(status_code=403, detail="Only a platform owner may invite another platform owner")
+            raise HTTPException(
+                status_code=403, detail="Only a platform owner may invite another platform owner"
+            )
     user = await session.scalar(select(User).where(func.lower(User.identifier) == email))
     if user is not None:
         if user.status != "active":
             raise HTTPException(status_code=409, detail="Cannot invite an inactive user account")
-        membership = await session.scalar(select(OrganizationMembership).where(
-            OrganizationMembership.organization_id == organization.id,
-            OrganizationMembership.user_id == user.id,
-        ))
+        membership = await session.scalar(
+            select(OrganizationMembership).where(
+                OrganizationMembership.organization_id == organization.id,
+                OrganizationMembership.user_id == user.id,
+            )
+        )
         if membership is not None and membership.status == "active":
             raise HTTPException(status_code=409, detail="User is already an active member")
 
     now = datetime.now(UTC)
-    pending = await session.scalars(select(OrganizationInvitation).where(
-        OrganizationInvitation.organization_id == organization.id,
-        OrganizationInvitation.email == email,
-        OrganizationInvitation.accepted_at.is_(None),
-        OrganizationInvitation.revoked_at.is_(None),
-    ))
+    pending = await session.scalars(
+        select(OrganizationInvitation).where(
+            OrganizationInvitation.organization_id == organization.id,
+            OrganizationInvitation.email == email,
+            OrganizationInvitation.accepted_at.is_(None),
+            OrganizationInvitation.revoked_at.is_(None),
+        )
+    )
     for old_invitation in pending:
         old_invitation.revoked_at = now
 
@@ -151,12 +161,14 @@ async def revoke_invitation(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> None:
     """Revoke a pending invitation belonging to the selected organization."""
-    invitation = await session.scalar(select(OrganizationInvitation).where(
-        OrganizationInvitation.id == invitation_id,
-        OrganizationInvitation.organization_id == organization.id,
-        OrganizationInvitation.accepted_at.is_(None),
-        OrganizationInvitation.revoked_at.is_(None),
-    ))
+    invitation = await session.scalar(
+        select(OrganizationInvitation).where(
+            OrganizationInvitation.id == invitation_id,
+            OrganizationInvitation.organization_id == organization.id,
+            OrganizationInvitation.accepted_at.is_(None),
+            OrganizationInvitation.revoked_at.is_(None),
+        )
+    )
     if invitation is None:
         raise HTTPException(status_code=404, detail="Pending invitation not found")
     invitation.revoked_at = datetime.now(UTC)
@@ -169,9 +181,11 @@ async def accept_invitation(
     session: Annotated[AsyncSession, Depends(get_db_session)],
 ) -> InvitationAccepted:
     """Redeem a valid invite and activate its organization membership."""
-    invitation = await session.scalar(select(OrganizationInvitation).where(
-        OrganizationInvitation.token_hash == _token_digest(payload.token)
-    ).with_for_update())
+    invitation = await session.scalar(
+        select(OrganizationInvitation)
+        .where(OrganizationInvitation.token_hash == _token_digest(payload.token))
+        .with_for_update()
+    )
     now = datetime.now(UTC)
     if (
         invitation is None
@@ -181,7 +195,8 @@ async def accept_invitation(
             invitation.expires_at.replace(tzinfo=UTC)
             if invitation.expires_at.tzinfo is None
             else invitation.expires_at
-        ) <= now
+        )
+        <= now
     ):
         raise HTTPException(status_code=400, detail="Invitation is invalid or expired")
 
@@ -195,9 +210,7 @@ async def accept_invitation(
     ):
         raise HTTPException(status_code=400, detail="Invitation is no longer valid")
 
-    user = await session.scalar(select(User).where(
-        func.lower(User.identifier) == invitation.email
-    ))
+    user = await session.scalar(select(User).where(func.lower(User.identifier) == invitation.email))
     if user is None:
         if payload.password is None:
             raise HTTPException(
@@ -215,10 +228,12 @@ async def accept_invitation(
     elif user.status != "active":
         raise HTTPException(status_code=403, detail="User account is inactive")
 
-    membership = await session.scalar(select(OrganizationMembership).where(
-        OrganizationMembership.organization_id == organization.id,
-        OrganizationMembership.user_id == user.id,
-    ))
+    membership = await session.scalar(
+        select(OrganizationMembership).where(
+            OrganizationMembership.organization_id == organization.id,
+            OrganizationMembership.user_id == user.id,
+        )
+    )
     if membership is None:
         membership = OrganizationMembership(
             id=str(uuid4()),
@@ -235,21 +250,26 @@ async def accept_invitation(
     else:
         membership.status = "active"
 
-    existing_grant = await session.scalar(select(MembershipRole.id).where(
-        MembershipRole.membership_id == membership.id,
-        MembershipRole.role_id == role.id,
-    ))
+    existing_grant = await session.scalar(
+        select(MembershipRole.id).where(
+            MembershipRole.membership_id == membership.id,
+            MembershipRole.role_id == role.id,
+        )
+    )
     if existing_grant is None:
-        session.add(MembershipRole(
-            id=str(uuid4()),
-            membership_id=membership.id,
-            role_id=role.id,
-        ))
+        session.add(
+            MembershipRole(
+                id=str(uuid4()),
+                membership_id=membership.id,
+                role_id=role.id,
+            )
+        )
 
     invitation.accepted_at = now
     await session.commit()
     return InvitationAccepted(
         subject=user.id,
+        identifier=user.identifier,
         organization_id=organization.id,
         membership_id=membership.id,
         role_code=role.code,

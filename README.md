@@ -12,7 +12,9 @@ The repository is a modular-monolith MVP foundation with a tenant-aware FastAPI 
 
 Implemented capabilities:
 
-- Organization enrollment, platform-side review and client organization provisioning.
+- Self-service customer onboarding: open account registration, instant client-organization creation with the creator granted client-administrator access, and a default branch provisioned atomically. Platform-side enrollment remains available for managed onboarding but is not required for normal customers.
+- Organization discovery and join requests, with tenant-admin approval/decline and constrained stock-taker/read-only role grants.
+- Single-use, 72-hour organization invitations with shareable invite links, account creation at redemption, and existing-account acceptance.
 - Tenant-scoped organizations, branches, contacts, memberships, roles and permission checks.
 - Explicit branch staff assignments with tenant-scoped membership validation, duplicate protection, assignment provenance and client-administrator management APIs.
 - JWT authentication, browser refresh-cookie flow, identity context and platform administration APIs.
@@ -157,3 +159,26 @@ Client administrators can use the browser Team & access area to invite organizat
 
 
 Manual stock adjustments can be reversed through `POST /api/inventory/movements/{movement_id}/reversal`. The endpoint appends an exact compensating ledger event, requires a reason and `inventory.manage`, prevents duplicate reversals at the database level, and refuses a reversal that would make stock negative. Posted sale reversals remain a separate workflow.
+
+## Self-service onboarding
+
+Normal customer onboarding does not require a Veristock platform operator to approve an account or provision a tenant.
+
+1. A user creates an account from the public sign-in screen. Production self-registration is enabled with `ALLOW_SELF_REGISTRATION=true`.
+2. The user creates an organisation. The API atomically creates the client tenant, its first branch, a primary contact, an active membership and the `client_admin` role for the creator.
+3. The administrator invites staff from **Team & access**. The platform issues a single-use invitation valid for 72 hours and returns a shareable link. With no outbound email provider configured, the administrator shares that link directly.
+4. Invitees redeem the link in **Accept invite**. New users choose a password during redemption; existing users accept the invitation and sign in with their existing credentials.
+5. Users who are not invited can search active organisations by business name and request stock-taker or read-only access. The tenant's administrator reviews requests in **Team & access** and approves or declines them.
+
+### Self-service API
+
+- `POST /api/auth/register` — create a user account.
+- `POST /api/organizations/self-service` — create a tenant and grant the creator client-admin access.
+- `GET /api/organizations/discover?q=...` — search active client organisations.
+- `POST /api/organizations/{organization_id}/join-requests` — request membership.
+- `GET /api/organizations/join-requests` — list requests for the selected tenant (requires `employee.invite`).
+- `POST /api/organizations/join-requests/{request_id}/decision` — approve or reject a request.
+- `POST /api/invitations` — create a 72-hour role-scoped invitation.
+- `POST /api/invitations/accept` — redeem an invitation.
+
+The membership-request table is introduced by Alembic revision `0040_org_join_requests`. A partial unique index prevents concurrent duplicate pending requests while allowing a user to reapply after a prior rejection.

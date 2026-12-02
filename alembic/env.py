@@ -31,6 +31,7 @@ from veristock.inventory import models as inventory_models  # noqa: F401
 from veristock.inventory import policies as replenishment_policies  # noqa: F401
 from veristock.inventory import procurement as procurement_models  # noqa: F401
 from veristock.invitations.models import OrganizationInvitation  # noqa: F401
+from veristock.organizations.join_requests import OrganizationJoinRequest  # noqa: F401
 from veristock.organizations.models import (
     Branch,  # noqa: F401
     OrganizationContact,  # noqa: F401
@@ -86,10 +87,7 @@ def ensure_version_table_capacity(connection: Connection) -> None:
         ).scalar_one_or_none()
         if current_length is not None and current_length < 128:
             connection.execute(
-                text(
-                    "ALTER TABLE alembic_version "
-                    "ALTER COLUMN version_num TYPE VARCHAR(128)"
-                )
+                text("ALTER TABLE alembic_version ALTER COLUMN version_num TYPE VARCHAR(128)")
             )
 
 

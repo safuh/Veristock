@@ -121,6 +121,73 @@ function App() {
     }
   };
 
+  const register = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: email.trim().toLowerCase(), password })
+      });
+      const payload = await response.json() as { detail?: string };
+      if (!response.ok) throw new Error(payload.detail ?? "Account creation failed");
+      const loginResponse = await fetch(`${API}/auth/browser/login`, {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: email.trim().toLowerCase(), password })
+      });
+      const data = await loginResponse.json() as { access_token?: string; detail?: string };
+      if (!loginResponse.ok || !data.access_token) throw new Error(data.detail ?? "Account created. Please sign in.");
+      setToken(data.access_token);
+      await loadIdentity(data.access_token);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to create your account");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const acceptInvitation = async (inviteToken: string, invitePassword: string): Promise<boolean> => {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/invitations/accept`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: inviteToken.trim(),
+          ...(invitePassword ? { password: invitePassword } : {})
+        })
+      });
+      const accepted = await response.json() as { identifier?: string; detail?: string };
+      if (!response.ok || !accepted.identifier) throw new Error(accepted.detail ?? "Invitation could not be accepted");
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      setEmail(accepted.identifier);
+      if (invitePassword) {
+        const loginResponse = await fetch(`${API}/auth/browser/login`, {
+          method: "POST", credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identifier: accepted.identifier, password: invitePassword })
+        });
+        const data = await loginResponse.json() as { access_token?: string; detail?: string };
+        if (!loginResponse.ok || !data.access_token) throw new Error(data.detail ?? "Invitation accepted. Please sign in.");
+        setToken(data.access_token);
+        await loadIdentity(data.access_token);
+      } else {
+        setPassword("");
+        setError("Invitation accepted. Sign in with your existing account to continue.");
+      }
+      return true;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Unable to accept invitation");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const signOut = async () => {
     const csrf = csrfToken();
     try {
@@ -145,10 +212,10 @@ function App() {
 
   if (!token || !user) {
     return <Login email={email} password={password} setEmail={setEmail} setPassword={setPassword}
-      onSubmit={signIn} busy={busy} error={error} />;
+      onSubmit={signIn} onRegister={register} onAcceptInvitation={acceptInvitation} busy={busy} error={error} />;
   }
   if (!activeOrg) {
-    return <NoOrganization user={user} onSignOut={signOut} />;
+    return <NoOrganization user={user} token={token} onSignOut={signOut} onRefresh={() => loadIdentity(token)} />;
   }
   return <Workspace token={token} user={user} organization={activeOrg}
     onSelectOrganization={selectOrganization} onSignOut={signOut} />;
@@ -157,41 +224,158 @@ function App() {
 function Login(props: {
   email: string; password: string; setEmail: (value: string) => void;
   setPassword: (value: string) => void; onSubmit: (event: React.FormEvent) => void;
+  onRegister: (event: React.FormEvent) => void;
+  onAcceptInvitation: (token: string, password: string) => Promise<boolean>;
   busy: boolean; error: string;
 }) {
-  return <main className="login-shell">
-    <section className="login-brand">
-      <div className="brand-mark">V</div>
-      <p className="eyebrow">INVENTORY INTELLIGENCE</p>
-      <h1>Know what you have.<br /><span>Trust what you count.</span></h1>
-      <p className="brand-copy">One connected workspace for stocktaking, inventory visibility and operational control.</p>
-      <div className="login-foot">VERISTOCK ONE <span>·</span> BUSINESS WORKSPACE</div>
+  const inviteFromLink = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("invite") ?? "";
+  const [mode, setMode] = useState<"signin" | "register" | "invite">(inviteFromLink ? "invite" : "signin");
+  const [inviteToken, setInviteToken] = useState(inviteFromLink);
+  const [invitePassword, setInvitePassword] = useState("");
+  const [slide, setSlide] = useState(0);
+  const slides = [
+    { tag: "INVENTORY, WITHOUT BLIND SPOTS", title: "Know your stock. Own every decision.", copy: "Live inventory visibility across every branch, team and transaction.", icon: "◈" },
+    { tag: "COUNT WITH CONFIDENCE", title: "Field-ready stocktaking.", copy: "Guided counts, evidence capture and supervisor review — online or offline.", icon: "⌗" },
+    { tag: "OPERATE AT SCALE", title: "One ledger. Every location.", copy: "A connected operational picture from receiving to reconciliation.", icon: "↗" },
+  ];
+  useEffect(() => {
+    const timer = window.setInterval(() => setSlide((current) => (current + 1) % slides.length), 5200);
+    return () => window.clearInterval(timer);
+  }, []);
+  const submit = (event: React.FormEvent) => {
+    if (mode === "invite") {
+      event.preventDefault();
+      void props.onAcceptInvitation(inviteToken, invitePassword).then((accepted) => {
+        if (accepted) { setMode("signin"); setInvitePassword(""); }
+      });
+    } else if (mode === "signin") props.onSubmit(event);
+    else props.onRegister(event);
+  };
+  return <main className="auth-experience">
+    <section className="auth-showcase">
+      <div className="auth-grid-glow" />
+      <header className="auth-brandbar">
+        <div className="brand-lockup"><div className="brand-mark">V</div><div><strong>veristock</strong><small>INVENTORY INTELLIGENCE</small></div></div>
+        <span className="auth-live"><i /> SYSTEMS ONLINE</span>
+      </header>
+      <div className="auth-hero-copy" key={slide}>
+        <p className="eyebrow">{slides[slide].tag}</p>
+        <h1>{slides[slide].title}</h1>
+        <p>{slides[slide].copy}</p>
+        <div className="hero-proof"><span><b>01</b> Live stock control</span><span><b>02</b> Verified counts</span><span><b>03</b> Team accountability</span></div>
+      </div>
+      <div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" />
+      <div className="hero-data-card data-card-one"><span>STOCK VISIBILITY</span><strong>REAL-TIME</strong><div className="mini-bars"><i/><i/><i/><i/><i/><i/><i/><i/></div></div>
+      <div className="hero-data-card data-card-two"><span>FIELD OPERATIONS</span><strong>{slides[slide].icon} &nbsp;CONNECTED</strong><small>Web · Android · Offline-ready</small></div>
+      <div className="auth-slide-controls">{slides.map((item, index) => <button key={item.tag} aria-label={`Show feature ${index + 1}`} className={slide === index ? "active" : ""} onClick={() => setSlide(index)} />)}</div>
+      <footer className="auth-showcase-foot"><span>BUILT FOR THE REAL WORLD.</span><span>VERISTOCK ONE <b>© 2026</b></span></footer>
     </section>
-    <section className="login-panel">
-      <form onSubmit={props.onSubmit} className="login-card">
-        <div className="brand-mark small">V</div>
-        <p className="eyebrow">WELCOME BACK</p>
-        <h2>Sign in to Veristock</h2>
-        <p className="muted">Use the account provided by your organization.</p>
-        <label>Email address<input type="email" autoComplete="username" required value={props.email}
-          onChange={(event) => props.setEmail(event.target.value)} placeholder="you@company.com" /></label>
-        <label>Password<input type="password" autoComplete="current-password" required value={props.password}
-          onChange={(event) => props.setPassword(event.target.value)} placeholder="Your password" /></label>
-        {props.error && <div className="alert">{props.error}</div>}
-        <button className="primary full" disabled={props.busy}>{props.busy ? "Signing in…" : "Sign in"}</button>
-        <p className="login-help">Need an account? Contact your Veristock administrator.</p>
-      </form>
+    <section className="auth-form-stage">
+      <div className="auth-card">
+        <div className="auth-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "selected" : ""} onClick={() => setMode("signin")}>Sign in</button>
+          <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "selected" : ""} onClick={() => setMode("register")}>Create account</button>
+          <button type="button" role="tab" aria-selected={mode === "invite"} className={mode === "invite" ? "selected" : ""} onClick={() => setMode("invite")}>Accept invite</button>
+        </div>
+        <div className="auth-card-heading">
+          <p className="eyebrow">{mode === "signin" ? "YOUR WORKSPACE AWAITS" : mode === "register" ? "START OPERATING SMARTER" : "JOIN YOUR TEAM"}</p>
+          <h2>{mode === "signin" ? "Welcome back." : mode === "register" ? "Create your account." : "Accept your invitation."}</h2>
+          <p>{mode === "signin" ? "Sign in to continue where your team works." : mode === "register" ? "No approval queue. Create your account, then set up or join an organisation." : "Redeem your secure, single-use invitation to join an organisation."}</p>
+        </div>
+        <form onSubmit={submit}>
+          {mode === "invite" ? <>
+            <label>Invitation token<input type="text" required minLength={32} value={inviteToken} onChange={event => setInviteToken(event.target.value)} placeholder="Paste your invitation token or open your invite link" /></label>
+            <label>Create password <small>Leave blank if you already have a Veristock account</small><input type="password" autoComplete="new-password" minLength={12} value={invitePassword} onChange={event => setInvitePassword(event.target.value)} placeholder="At least 12 characters for a new account" /></label>
+            <div className="password-hint">New users choose a password here. Existing users accept the invite, then sign in normally.</div>
+          </> : <>
+            <label>Email address<input type="email" autoComplete="email" required value={props.email}
+              onChange={(event) => props.setEmail(event.target.value)} placeholder="you@company.com" /></label>
+            <label>Password<input type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} required minLength={mode === "register" ? 12 : 1} value={props.password}
+              onChange={(event) => props.setPassword(event.target.value)} placeholder={mode === "register" ? "At least 12 characters" : "Your password"} /></label>
+            {mode === "register" && <div className="password-hint">Use at least 12 characters. You can create an organisation after signing in.</div>}
+          </>}
+          {props.error && <div className="alert" role="alert">{props.error}</div>}
+          <button className="auth-submit" disabled={props.busy || (mode === "invite" && inviteToken.trim().length < 32)}>
+            {props.busy ? "Please wait…" : mode === "signin" ? "Sign in securely" : mode === "register" ? "Create free account" : "Accept invitation"} <span>↗</span>
+          </button>
+        </form>
+        <div className="auth-divider"><span />SECURE ACCESS<span /></div>
+        <div className="auth-assurance"><span>⌑</span><div><strong>Tenant-isolated by design</strong><small>Your organisation's data stays in its own workspace.</small></div></div>
+        <p className="auth-switch">{mode === "signin" ? "New to Veristock?" : mode === "register" ? "Already have an account?" : "Want to sign in instead?"} <button type="button" onClick={() => setMode(mode === "signin" ? "register" : "signin")}>{mode === "signin" ? "Create an account" : "Sign in"}</button></p>
+      </div>
+      <p className="auth-legal">By continuing, you agree to Veristock's terms and privacy policy.</p>
     </section>
   </main>;
 }
 
-function NoOrganization({ user, onSignOut }: { user: CurrentUser; onSignOut: () => void }) {
-  return <main className="center-page"><div className="empty-card">
-    <div className="brand-mark small">V</div><p className="eyebrow">ACCOUNT READY</p>
-    <h2>No workspace assigned yet</h2>
-    <p className="muted">Signed in as {user.identifier}. Your account is not currently a member of an active organization.</p>
-    <button className="secondary" onClick={onSignOut}>Sign out</button>
-  </div></main>;
+function NoOrganization({ user, token, onSignOut, onRefresh }: {
+  user: CurrentUser; token: string; onSignOut: () => void; onRefresh: () => Promise<void>;
+}) {
+  const [tab, setTab] = useState<"create" | "join">("create");
+  const [legalName, setLegalName] = useState("");
+  const [tradingName, setTradingName] = useState("");
+  const [branchName, setBranchName] = useState("Main Branch");
+  const [town, setTown] = useState("");
+  const [county, setCounty] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Organization[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const create = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      await request("/organizations/self-service", token, undefined, { method: "POST", body: JSON.stringify({
+        legal_name: legalName, trading_name: tradingName || null, branch_name: branchName,
+        town: town || null, county: county || null, contact_name: contactName || user.identifier.split("@")[0]
+      }) });
+      await onRefresh();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Organisation creation failed"); }
+    finally { setBusy(false); }
+  };
+  const discover = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try { setResults(await request<Organization[]>(`/organizations/discover?q=${encodeURIComponent(query)}`, token)); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Search failed"); }
+    finally { setBusy(false); }
+  };
+  const join = async (organization: Organization) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request(`/organizations/${organization.id}/join-requests`, token, undefined, {
+        method: "POST", body: JSON.stringify({ requested_role_code: "field_counter" })
+      });
+      setNotice(`Request sent to ${organization.trading_name ?? organization.legal_name}. Its administrators can now review it.`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to request access"); }
+    finally { setBusy(false); }
+  };
+  return <main className="onboarding-page">
+    <header className="onboarding-top"><div className="brand-lockup"><div className="brand-mark">V</div><div><strong>veristock</strong><small>YOUR BUSINESS WORKSPACE</small></div></div><button className="secondary" onClick={onSignOut}>Sign out</button></header>
+    <section className="onboarding-wrap">
+      <div className="onboarding-intro"><p className="eyebrow">ACCOUNT READY · {user.identifier}</p><h1>Let's get your<br/><span>workspace moving.</span></h1><p>Create an organisation and become its administrator, or find an existing team and request access.</p></div>
+      <div className="onboarding-card">
+        <div className="onboarding-tabs"><button className={tab === "create" ? "active" : ""} onClick={() => setTab("create")}>Create organisation</button><button className={tab === "join" ? "active" : ""} onClick={() => setTab("join")}>Join a team</button></div>
+        {tab === "create" ? <form className="onboarding-form" onSubmit={create}>
+          <div><p className="eyebrow">NEW TENANT</p><h2>Build your organisation.</h2><p className="muted">You'll become its administrator immediately. No manual platform approval.</p></div>
+          <label>Legal organisation name<input required minLength={2} value={legalName} onChange={e => setLegalName(e.target.value)} placeholder="e.g. Acme Distribution Ltd"/></label>
+          <label>Trading name <small>Optional</small><input value={tradingName} onChange={e => setTradingName(e.target.value)} placeholder="Brand or store name"/></label>
+          <div className="onboarding-fields"><label>First branch<input required value={branchName} onChange={e => setBranchName(e.target.value)} /></label><label>Town<input value={town} onChange={e => setTown(e.target.value)} placeholder="Kilifi"/></label></div>
+          <label>County / region<input value={county} onChange={e => setCounty(e.target.value)} placeholder="County or region"/></label>
+          <label>Contact name<input required value={contactName} onChange={e => setContactName(e.target.value)} placeholder="Your full name"/></label>
+          {error && <div className="alert">{error}</div>}
+          <button className="auth-submit" disabled={busy}>{busy ? "Creating workspace…" : "Create organisation"} <span>↗</span></button>
+        </form> : <form className="onboarding-form" onSubmit={discover}>
+          <div><p className="eyebrow">FIND YOUR TEAM</p><h2>Already have an organisation?</h2><p className="muted">Search by its registered or trading name, then request to join as a stock taker.</p></div>
+          <label>Organisation name<input required minLength={2} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search organisation"/></label>
+          <button className="auth-submit" disabled={busy}>{busy ? "Searching…" : "Find organisations"} <span>⌕</span></button>
+          {results.map(org => <div className="discovery-result" key={org.id}><div><strong>{org.trading_name ?? org.legal_name}</strong><small>{org.legal_name} · {org.timezone}</small></div><button type="button" className="secondary" disabled={busy} onClick={() => void join(org)}>Request access</button></div>)}
+          {!results.length && query.length >= 2 && <p className="muted">No search results yet. Search to find matching organisations.</p>}
+        </form>}
+        {notice && <div className="success onboarding-notice">{notice}</div>}
+      </div>
+    </section>
+  </main>;
 }
 
 function Workspace({ token, user, organization, onSelectOrganization, onSignOut }: {
@@ -1131,6 +1315,7 @@ function ClientDashboard({ token, organization }: { token: string; organization:
       <div className="team-access-body">
         {teamError && <div className="alert">{teamError}</div>}
         {teamNotice && <div className="success">{teamNotice}</div>}
+        <JoinRequestInbox token={token} organization={organization} />
 
         <div className="team-invite">
           <div><p className="eyebrow">ADD A TEAM MEMBER</p><h3>Invite to this organization</h3>
@@ -1147,14 +1332,15 @@ function ClientDashboard({ token, organization }: { token: string; organization:
               onClick={() => void createTeamInvitation()}>Create invitation</button>
           </div>
           {createdInvitation && <div className="invitation-result">
-            <strong>One-time invitation token</strong>
-            <code>{createdInvitation.invitation_token}</code>
+            <strong>Shareable invitation link</strong>
+            <code>{`${window.location.origin}/#invite=${encodeURIComponent(createdInvitation.invitation_token)}`}</code>
             <small>{createdInvitation.email} · {createdInvitation.role_code} · Expires {new Date(createdInvitation.expires_at).toLocaleString()}</small>
             <button className="secondary" onClick={() => {
-              void navigator.clipboard.writeText(createdInvitation.invitation_token)
-                .then(() => setTeamNotice("Invitation token copied."))
-                .catch(() => setTeamError("Clipboard access was unavailable; select and copy the token manually."));
-            }}>Copy token</button>
+              const link = `${window.location.origin}/#invite=${encodeURIComponent(createdInvitation.invitation_token)}`;
+              void navigator.clipboard.writeText(link)
+                .then(() => setTeamNotice("Invitation link copied."))
+                .catch(() => setTeamError("Clipboard access was unavailable; select and copy the invitation link manually."));
+            }}>Copy invitation link</button>
           </div>}
         </div>
         <div className="team-assignment-form">
@@ -1191,6 +1377,52 @@ function ClientDashboard({ token, organization }: { token: string; organization:
     <p className="footnote">Your data is isolated to {name}. All stock changes are recorded through the organization-scoped ledger.</p>
   </div>;
 }
+
+function JoinRequestInbox({ token, organization }: { token: string; organization: Organization }) {
+  const [requests, setRequests] = useState<JoinRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [allowed, setAllowed] = useState(true);
+  const refresh = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      setRequests(await request<JoinRequest[]>("/organizations/join-requests?status=pending", token, organization.id));
+      setAllowed(true);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "Unable to load membership requests";
+      if (message.toLowerCase().includes("permission")) setAllowed(false);
+      else setError(message);
+    } finally { setLoading(false); }
+  }, [token, organization.id]);
+  useEffect(() => { void refresh(); }, [refresh]);
+  const decide = async (id: string, action: "approve" | "reject") => {
+    setError(""); setNotice("");
+    try {
+      await request(`/organizations/join-requests/${id}/decision`, token, organization.id, {
+        method: "POST", body: JSON.stringify({ action })
+      });
+      setNotice(action === "approve" ? "Member approved and access granted." : "Membership request declined.");
+      await refresh();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to update request"); }
+  };
+  if (!allowed) return null;
+  return <section className="join-inbox">
+    <div className="join-inbox-heading"><div><p className="eyebrow">MEMBERSHIP QUEUE</p><h3>Requests to join</h3><p className="muted">Review people who found your organisation and requested stock-taker access.</p></div><button className="secondary" onClick={() => void refresh()} disabled={loading}>↻</button></div>
+    {error && <div className="alert">{error}</div>}{notice && <div className="success">{notice}</div>}
+    {loading ? <div className="loading">Loading requests…</div> : requests.length === 0 ? <div className="empty-state"><span>✓</span><strong>You're all caught up</strong><p>New membership requests will appear here.</p></div> :
+      <div className="join-request-list">{requests.map(item => <div className="join-request-row" key={item.id}>
+        <div className="avatar">{item.requester_identifier.slice(0,1).toUpperCase()}</div>
+        <div className="join-request-person"><strong>{item.requester_identifier}</strong><small>Requested {item.requested_role_code.replaceAll("_"," ")} · {new Date(item.created_at).toLocaleDateString()}</small></div>
+        <div className="actions"><button className="approve" onClick={() => void decide(item.id,"approve")}>Approve</button><button className="reject" onClick={() => void decide(item.id,"reject")}>Decline</button></div>
+      </div>)}</div>}
+  </section>;
+}
+
+type JoinRequest = {
+  id: string; organization_id: string; requester_user_id: string; requester_identifier: string;
+  requested_role_code: string; status: string; created_at: string;
+};
 
 function Stat({ label, value, hint, icon }: { label: string; value: string; hint: string; icon: string }) {
   return <div className="stat-card"><div className="stat-top"><span>{label}</span><i>{icon}</i></div><strong>{value}</strong><small>{hint}</small></div>;

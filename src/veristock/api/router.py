@@ -11,6 +11,7 @@ from .inventory import router as inventory_router
 from .invitations import router as invitations_router
 from .memberships import router as memberships_router
 from .organization_enrollments import router as organization_enrollments_router
+from .organization_self_service import router as organization_self_service_router
 from .organizations import router as organizations_router
 from .procurement import router as procurement_router
 from .reconciliation import router as reconciliation_router
@@ -50,3 +51,4 @@ api_router.include_router(invitations_router)
 api_router.include_router(memberships_router)
 api_router.include_router(branch_assignments_router)
 api_router.include_router(organization_enrollments_router)
+api_router.include_router(organization_self_service_router)
