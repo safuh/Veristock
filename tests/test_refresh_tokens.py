@@ -4,12 +4,22 @@ from datetime import timedelta
 from uuid import UUID
 
 import pytest
+from sqlalchemy import DateTime
 
 from veristock.auth.refresh import (
     RefreshTokenRecord,
     RefreshTokenService,
 )
 from veristock.auth.tokens import TokenError, TokenService
+from veristock.identity.refresh_tokens import RefreshToken
+
+
+def test_refresh_token_expiry_column_matches_timezone_aware_migration() -> None:
+    """Keep ORM timestamp semantics aligned with the PostgreSQL migration."""
+    column_type = RefreshToken.__table__.c.expires_at.type
+
+    assert isinstance(column_type, DateTime)
+    assert column_type.timezone is True
 
 
 class InMemoryRefreshTokenStore:

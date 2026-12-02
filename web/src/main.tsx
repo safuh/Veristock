@@ -72,9 +72,13 @@ async function request<T>(path: string, token: string, organizationId?: string, 
 }
 
 function csrfToken(): string {
-  const prefix = "veristock_csrf=";
-  const item = document.cookie.split("; ").find((part) => part.startsWith(prefix));
-  return item ? decodeURIComponent(item.slice(prefix.length)) : "";
+  const prefixes = ["__Host-veristock_csrf=", "veristock_csrf="];
+  const item = document.cookie.split("; ").find((part) =>
+    prefixes.some((prefix) => part.startsWith(prefix))
+  );
+  if (!item) return "";
+  const separator = item.indexOf("=");
+  return decodeURIComponent(item.slice(separator + 1));
 }
 
 function App() {

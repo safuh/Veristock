@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import DateTime, delete, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -20,7 +20,9 @@ class RefreshToken(Base):
 
     token_id: Mapped[str] = mapped_column(primary_key=True)
     subject: Mapped[str] = mapped_column(nullable=False, index=True)
-    expires_at: Mapped[datetime] = mapped_column(nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
     revoked: Mapped[bool] = mapped_column(nullable=False, default=False)
 
 
