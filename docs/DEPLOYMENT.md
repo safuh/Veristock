@@ -19,7 +19,7 @@ The initial filesystem evidence adapter requires a persistent disk and one API i
 2. Approve the first Blueprint sync only after reviewing the proposed service, database, region, disk and plan.
 3. Wait for the image build, pre-deploy migrations and `/api/health/ready` check to succeed.
 4. Verify `/`, `/docs`, `/api/health/live` and `/api/health/ready` over HTTPS.
-5. Create the initial platform owner from the web service shell. Supply `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` as temporary environment values, then run `python scripts/bootstrap_platform_admin.py`. Do not store credentials in Git or command history.
+5. Create the initial platform owner by temporarily setting `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in the Render web service environment. The container entrypoint consumes both values once, runs `scripts/bootstrap_platform_admin.py` as the unprivileged application user, and removes them from the API process environment before startup. Confirm the bootstrap success log, then clear both values from Render's Environment page. Do not store credentials in Git or command history.
 6. Sign in and verify platform organization context, client enrollment, tenant provisioning, role assignment and invitation creation.
 7. Create a test client organization and branch. Exercise item creation, opening balances, batch receipts, sales, transfers, physical stocktaking, supervisor approval, reconciliation, supplier returns, stock write-offs and deterministic reporting.
 8. Verify uploaded evidence can be retrieved by an authorized user and denied to another tenant.
