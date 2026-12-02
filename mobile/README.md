@@ -15,7 +15,7 @@ The mobile application is a client of the shared FastAPI API. It does not calcul
 
 The Android application ID is `com.veristock.veristock_mobile`. The project includes the Android launcher activity, internet and camera permissions, disabled Android backup for locally stored session credentials, and HTTPS-only network traffic.
 
-Install Flutter stable and Android SDK command-line tools, then:
+Install Flutter 3.47.9 (the CI-pinned version) and Android SDK command-line tools, then:
 
 ```bash
 cd mobile
