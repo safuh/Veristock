@@ -1,0 +1,70 @@
+name: Veristock Android APK Release
+
+on:
+  push:
+    tags:
+      - "android-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    name: Build and publish Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.9"
+          cache: true
+
+      - name: Install Flutter dependencies
+        working-directory: mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze and test mobile app
+        working-directory: mobile
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Build installable APK for production API
+        working-directory: mobile
+        env:
+          API_BASE_URL: https://veristock-one-ul54.onrender.com/api
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --debug --dart-define=API_BASE_URL="$API_BASE_URL"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 30))
+          done
+          mkdir -p ../release-assets
+          cp build/app/outputs/flutter-apk/app-debug.apk ../release-assets/veristock-android.apk
+
+      - name: Publish public APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v0.1.0-beta.1
+          name: Veristock Android Beta 1
+          prerelease: true
+          generate_release_notes: true
+          body: |
+            Veristock Android field app preview build.
+
+            - Connects to the live Veristock production API.
+            - This preview APK is debug-signed for direct testing and is not a Play Store release.
+            - Android may ask you to allow installation from your browser or file manager.
+          files: release-assets/veristock-android.apk
