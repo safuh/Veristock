@@ -4,9 +4,9 @@ This tracker defines the Veristock One MVP across its browser workspaces and And
 
 ## Product scope
 
-**Included:** FastAPI backend, React + TypeScript browser application, management workspace, field operations workspace, client portal, PostgreSQL, tenant isolation, RBAC, branch/item/unit inventory, opening-stock onboarding, client-entered sales, stocktaking by either Veristock or client employees, reconciliation, inventory analytics/reporting, forecasting, discrepancy-risk detection and computer-vision-assisted counts.
+**Included:** FastAPI backend, React + TypeScript browser application, management workspace, client portal, Flutter Android field client, PostgreSQL, tenant isolation, RBAC, branch/item/unit inventory, batch/expiry controls, sales, stock transfers, supplier and procurement APIs, controlled write-offs, stocktaking, reconciliation, FIFO cost accounting, deterministic reporting and forecasting.
 
-**Explicitly excluded from this MVP:** purchase-order/receipt/invoice document processing, supplier and POS integrations, fixed-asset verification, advanced accounting/billing, native iOS app, microservices, general-purpose support agents and employee performance ranking. AI/ML, LLMs, computer vision, OCR and model-provider integrations are explicitly deferred until the deterministic product is accepted.
+**Explicitly excluded from this release:** invoice/document ingestion, external supplier and POS integrations, fixed-asset verification, advanced accounting/billing, native iOS app, microservices, general-purpose support agents and employee performance ranking. AI/ML, LLMs, computer vision, OCR and model-provider integrations remain deferred until the deterministic product is accepted.
 
 ## Foundation milestones retained from the backend repository
 
@@ -182,6 +182,13 @@ Reference documents:
 - [ ] Validated structured import with row-level error reporting.
 - [x] Append-only stock movement ledger and current-balance projection.
 - [x] Branch-scoped lot/batch records with manufacture/expiry dates, supplier references and quarantined/recalled/closed states.
+- [x] Tenant-scoped supplier directory and supplier item catalogue.
+- [x] Purchase requisitions, immutable approval decisions and value-based procurement approval rules.
+- [x] Purchase-order creation from approved requisitions, partial goods receipts and delivery tracking.
+- [x] Auditable supplier return workflow with stock ledger posting.
+- [x] FIFO inventory cost layers, outbound cost allocations, transfer cost carry-forward and cost restoration on manual adjustment reversals.
+- [x] Immutable point-in-time inventory valuation snapshots.
+- [x] Controlled stock write-offs with reason codes, maker-checker approval, idempotent posting and immutable stock movement entries.
 - [x] Batch-level quantity balances and traceable receipt/issue stock movements.
 - [x] FEFO batch allocation that excludes expired, quarantined, recalled and closed lots; atomic balance updates and idempotent issue replay.
 - [x] Expiry-window batch listing for operational alerts.
@@ -195,15 +202,15 @@ Reference documents:
 - [ ] Tenant/branch-scoped inventory search, pagination and filtering beyond the initial read endpoints.
 - [ ] Permission matrix and cross-tenant tests for inventory and sales.
 
-**MVP boundary:** batch receiving is currently a controlled stock receipt, not a purchase-order/GRN workflow. Transfers require explicit batch selection for lot-tracked stock and use separate dispatch/receipt confirmation. No purchase orders, invoice ingestion, supplier integrations or POS integrations are included yet. The sales portal is the initial source of demand/stock-out history for reporting and forecasting.
+**MVP boundary:** supplier, requisition, purchase-order, partial goods-receipt, supplier-return and delivery-tracking APIs are implemented, but complete procurement management UI and external supplier integrations remain outstanding. Invoice ingestion and POS integrations are excluded. Transfers require explicit batch selection for lot-tracked stock and use separate dispatch/receipt confirmation. The sales portal is the initial source of demand/stock-out history for reporting and forecasting.
 
 ### M12 — Physical stocktaking
 
 - [x] Enforce explicit branch assignment for field count scope, observation restore/write/replay, round submission and evidence upload; branch managers retain cross-branch access.
 - [x] Extend branch authorization to inventory balance/summary reads, sales posting/history, opening-balance replay, replenishment policies, inventory reporting, demand forecasts and forecast evaluation.
-- [ ] Verify branch authorization with full CI and add end-to-end browser/Android role acceptance.
+- [ ] Complete end-to-end browser/Android role acceptance; branch-authorization API tests are included in CI.
 
-**Status: in progress — tenant-scoped branch snapshots, blind scope listing, immutable count observations, idempotent capture, complete-round submission, recount rounds and separately authorized approval-to-ledger reconciliation are implemented for client-organization counters. Veristock cross-tenant staff assignment, production-grade shared evidence storage/scanning and broader supervisor separation-of-duties enforcement remain open. React and Android photo-evidence controls are implemented; full end-to-end device/browser acceptance remains open.**
+**Status: in progress — tenant-scoped branch snapshots, blind scope listing, immutable count observations, idempotent capture, complete-round submission, recount rounds and separately authorized approval-to-ledger reconciliation are implemented for client-organization counters. Veristock cross-tenant staff assignment and production-grade shared evidence storage/scanning remain open. React and Android photo-evidence controls are implemented; full end-to-end device/browser acceptance remains open.**
 
 - [x] Stocktake creation and branch/item scope definition with frozen expected quantities.
 - [ ] Performer type: client employee or assigned Veristock employee (client-member counter access is implemented).
@@ -214,7 +221,8 @@ Reference documents:
 - [x] Tenant-scoped image evidence upload/retrieval for count observations, with generated private storage keys, upload-size/type checks, SHA-256 metadata and authorized retrieval.
 - [ ] Shared object-storage adapter, malware/content scanning, image re-encoding and retention lifecycle controls.
 - [ ] Vision-assisted barcode/OCR/catalogue matching with confidence and manual confirmation.
-- [ ] Batch, serial, expiry and condition capture where enabled by item policy.
+- [x] Batch, expiry and condition capture where enabled by item policy.
+- [ ] Serial-number tracking and policy-driven serial validation.
 - [x] Idempotent count observations and immutable count rounds with completeness checks.\n- [x] Counter-only retrieval of the current user's active-round observations, allowing Android count sessions to resume without revealing another counter's blind-count values.
 - [x] Recount round creation and separately authorized approval of submitted counts; approved variances post idempotent `stocktake_adjustment` ledger movements while preserving movements recorded after each observation.
 - [x] API-enforced count/approval separation of duties.
@@ -234,8 +242,8 @@ Reference documents:
 - [x] Deterministic shortage, surplus and match classifications; missing-scope, unrecognized-item and condition exceptions remain open.
 - [ ] Quantity variance and verified-cost financial variance.
 - [ ] Exception resolution and recount handoff.
-- [ ] Reviewer approval and separation-of-duties enforcement.
-- [ ] Immutable, versioned reconciliation runs.
+- [x] Reviewer approval and separation-of-duties enforcement.
+- [x] Immutable, versioned reconciliation runs.
 - [ ] Deterministic anomaly rules for unusual adjustments, sales and stock movement patterns.
 - [ ] Explainable risk signals with evidence references; human review only, no automated accusations.
 
@@ -274,7 +282,8 @@ No AI/ML providers, inference endpoints, OCR/vision workflows, LLM narratives or
 - [ ] Field workspace responsive count flows.
 - [x] Flutter Android client with secure token storage, session restoration, organization selection, assigned open-stocktake retrieval, blind count capture, barcode matching, count-round submission and photo evidence upload.
 - [x] Automatic access-token refresh on 401 with coalesced concurrent refresh attempts and secure-session clearing for invalid refresh credentials.
-- [ ] Encrypted offline task storage, conflict-safe synchronization, Android release signing and physical-device acceptance.
+- [ ] Encrypted offline task storage and conflict-safe synchronization.
+- [ ] Owner-held Android release keystore provisioning and physical-device acceptance; the Gradle signing configuration and secret-exclusion rules are in place.
 - [x] Initial client portal sales posting and stocktaking count flows.
 - [ ] Verify end-to-end browser and Android photo-evidence upload/retrieval on supported devices and tenant roles.
 - [ ] Client portal discrepancy and advanced forecast flows.
@@ -293,13 +302,23 @@ No AI/ML providers, inference endpoints, OCR/vision workflows, LLM narratives or
 
 ### M16 — Production hardening and release
 
-- [ ] Full unit, integration, tenant-isolation, authorization, deterministic business-workflow and browser test suites pass.
-- [ ] PostgreSQL migration upgrade/downgrade and rollback procedures verified.
+**Status: in progress — release packaging and local verification are complete; hosted staging provisioning, owner-held signing key and operational acceptance remain outstanding.**
+
+- [x] Backend suite: 146 tests pass, including tenant/workflow coverage and PostgreSQL 17 connection/migration integration.
+- [x] PostgreSQL 17 full migration upgrade, downgrade-to-base and re-upgrade verified.
+- [x] Ruff and Mypy pass.
+- [x] React production build passes and npm audit reports zero vulnerabilities.
+- [x] Flutter analysis and widget tests pass.
+- [x] Production Docker image builds with the React PWA bundled into the FastAPI service.
+- [x] Local container smoke checks cover database-backed readiness, web shell, SPA routes, manifest, service worker and static assets.
+- [x] Render Blueprint configured for an auto-generated JWT secret, private PostgreSQL and persistent evidence disk; resource provisioning awaits workspace and plan approval.
+- [x] CI covers Python 3.11–3.13, PostgreSQL 17, React, Flutter and production-container builds; CI publishes an Android debug APK artifact.
+- [ ] Full end-to-end browser, Android and cross-tenant role acceptance.
+- [ ] Production-data backup, restore and rollback rehearsal completed.
 - [ ] Upload limits, file authorization and storage lifecycle verified.
-- [ ] Backup and restore drill completed.
 - [ ] Secrets, TLS, CORS, rate limits and operational configuration reviewed.
 - [ ] Logs, metrics, health checks and alerting configured.
-- [ ] Deployment and operator runbooks complete.
+- [x] Deployment and operator runbooks documented; environment-specific staging acceptance remains pending.
 - [ ] Release acceptance signed off against all required product workflows.
 
 ## Release definition

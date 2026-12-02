@@ -1,0 +1,4 @@
+storePassword=REPLACE_WITH_A_LONG_RANDOM_PASSWORD
+keyPassword=REPLACE_WITH_A_LONG_RANDOM_PASSWORD
+keyAlias=veristock-release
+storeFile=app/veristock-upload-key.jks

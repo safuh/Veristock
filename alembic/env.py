@@ -3,9 +3,17 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
+from sqlalchemy import (
+    Column,
+    MetaData,
+    PrimaryKeyConstraint,
+    String,
+    pool,
+    text,
+)
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.schema import Table
 
 from veristock.core.config import get_settings
 from veristock.core.database import Base
@@ -54,9 +62,41 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def ensure_version_table_capacity(connection: Connection) -> None:
+    """Allow long migration revision identifiers on PostgreSQL and SQLite."""
+    version_table = Table(
+        "alembic_version",
+        MetaData(),
+        Column("version_num", String(128), nullable=False),
+        PrimaryKeyConstraint("version_num", name="alembic_version_pkc"),
+    )
+    version_table.create(connection, checkfirst=True)
+
+    if connection.dialect.name == "postgresql":
+        current_length = connection.execute(
+            text(
+                """
+                SELECT character_maximum_length
+                FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = 'alembic_version'
+                  AND column_name = 'version_num'
+                """
+            )
+        ).scalar_one_or_none()
+        if current_length is not None and current_length < 128:
+            connection.execute(
+                text(
+                    "ALTER TABLE alembic_version "
+                    "ALTER COLUMN version_num TYPE VARCHAR(128)"
+                )
+            )
+
+
 def do_run_migrations(connection: Connection) -> None:
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
+        ensure_version_table_capacity(connection)
         context.run_migrations()
 
 

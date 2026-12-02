@@ -44,8 +44,7 @@ class _StocktakingHomePageState extends State<StocktakingHomePage> {
   @override
   void didUpdateWidget(covariant StocktakingHomePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectedOrganization.id !=
-        widget.selectedOrganization.id) {
+    if (oldWidget.selectedOrganization.id != widget.selectedOrganization.id) {
       _loadStocktakes();
     }
   }
@@ -56,8 +55,9 @@ class _StocktakingHomePageState extends State<StocktakingHomePage> {
       _error = null;
     });
     try {
-      final records = await widget.apiClient
-          .listStocktakes(widget.selectedOrganization.id);
+      final records = await widget.apiClient.listStocktakes(
+        widget.selectedOrganization.id,
+      );
       if (!mounted) return;
       setState(() {
         _stocktakes = records
@@ -98,127 +98,141 @@ class _StocktakingHomePageState extends State<StocktakingHomePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text('Veristock Field'),
-          actions: [
-            IconButton(
-              tooltip: 'Refresh stocktakes',
-              onPressed: _loadStocktakes,
-              icon: const Icon(Icons.refresh),
-            ),
-            IconButton(
-              tooltip: 'Sign out',
-              onPressed: widget.onSignOut,
-              icon: const Icon(Icons.logout),
-            ),
-          ],
+    appBar: AppBar(
+      title: const Text('Veristock Field'),
+      actions: [
+        IconButton(
+          tooltip: 'Refresh stocktakes',
+          onPressed: _loadStocktakes,
+          icon: const Icon(Icons.refresh),
         ),
-        body: RefreshIndicator(
-          onRefresh: _loadStocktakes,
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Text('FIELD OPERATIONS',
-                  style: Theme.of(context).textTheme.labelSmall),
-              const SizedBox(height: 6),
-              Text('Ready for stocktaking',
-                  style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 18),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('ACTIVE ORGANIZATION'),
-                      const SizedBox(height: 8),
-                      DropdownButtonFormField<Organization>(
-                        initialValue: widget.selectedOrganization,
-                        isExpanded: true,
-                        items: widget.organizations
-                            .map((organization) => DropdownMenuItem(
-                                  value: organization,
-                                  child: Text(organization.displayName,
-                                      overflow: TextOverflow.ellipsis),
-                                ))
-                            .toList(),
-                        onChanged: (organization) {
-                          if (organization != null) {
-                            widget.onOrganizationChanged(organization);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      Text('Signed in as ${widget.identifier}',
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
+        IconButton(
+          tooltip: 'Sign out',
+          onPressed: widget.onSignOut,
+          icon: const Icon(Icons.logout),
+        ),
+      ],
+    ),
+    body: RefreshIndicator(
+      onRefresh: _loadStocktakes,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(
+            'FIELD OPERATIONS',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Ready for stocktaking',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 18),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text('Open stocktakes',
-                        style: Theme.of(context).textTheme.titleLarge),
+                  const Text('ACTIVE ORGANIZATION'),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<Organization>(
+                    initialValue: widget.selectedOrganization,
+                    isExpanded: true,
+                    items: widget.organizations
+                        .map(
+                          (organization) => DropdownMenuItem(
+                            value: organization,
+                            child: Text(
+                              organization.displayName,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (organization) {
+                      if (organization != null) {
+                        widget.onOrganizationChanged(organization);
+                      }
+                    },
                   ),
-                  Text('${_stocktakes.length}'),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Signed in as ${widget.identifier}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ],
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(_error!,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ],
-              if (_loading)
-                const Padding(
-                  padding: EdgeInsets.all(28),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (_stocktakes.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(22),
-                    child: Text(
-                      'No open stocktakes are available in this organization. '
-                      'Ask an administrator to create a stocktake.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                )
-              else
-                ..._stocktakes.map(
-                  (stocktake) => Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.inventory_2_outlined),
-                      ),
-                      title: Text(stocktake['reference'] as String),
-                      subtitle: Text(
-                        '${stocktake['item_count']} items · '
-                        'Created ${(stocktake['created_at'] as String).split('T').first}',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => _openStocktake(stocktake),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 20),
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.cloud_sync_outlined),
-                  title: const Text('Online count capture'),
-                  subtitle: const Text(
-                    'Counts are submitted directly to Veristock. Offline '
-                    'queueing will be enabled after encrypted sync storage '
-                    'and conflict handling are implemented.',
-                  ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Open stocktakes',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
+              Text('${_stocktakes.length}'),
             ],
           ),
-        ),
-      );
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(28),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_stocktakes.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(22),
+                child: Text(
+                  'No open stocktakes are available in this organization. '
+                  'Ask an administrator to create a stocktake.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          else
+            ..._stocktakes.map(
+              (stocktake) => Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.inventory_2_outlined),
+                  ),
+                  title: Text(stocktake['reference'] as String),
+                  subtitle: Text(
+                    '${stocktake['item_count']} items · '
+                    'Created ${(stocktake['created_at'] as String).split('T').first}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openStocktake(stocktake),
+                ),
+              ),
+            ),
+          const SizedBox(height: 20),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.cloud_sync_outlined),
+              title: const Text('Online count capture'),
+              subtitle: const Text(
+                'Counts are submitted directly to Veristock. Offline '
+                'queueing will be enabled after encrypted sync storage '
+                'and conflict handling are implemented.',
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class StocktakeCountPage extends StatefulWidget {
@@ -298,8 +312,10 @@ class _StocktakeCountPageState extends State<StocktakeCountPage> {
             observationId: observationId,
           );
           restoredEvidence[itemId] = evidence
-              .map((record) =>
-                  record['original_filename'] as String? ?? 'Evidence image')
+              .map(
+                (record) =>
+                    record['original_filename'] as String? ?? 'Evidence image',
+              )
               .toList();
         }
       }
@@ -328,9 +344,7 @@ class _StocktakeCountPageState extends State<StocktakeCountPage> {
 
   Future<void> _scanItem() async {
     final barcode = await Navigator.of(context).push<String>(
-      MaterialPageRoute<String>(
-        builder: (_) => const _BarcodeScannerPage(),
-      ),
+      MaterialPageRoute<String>(builder: (_) => const _BarcodeScannerPage()),
     );
     if (!mounted || barcode == null) return;
     Map<String, dynamic>? match;
@@ -342,21 +356,26 @@ class _StocktakeCountPageState extends State<StocktakeCountPage> {
     }
     if (match == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Barcode is not in this stocktake scope.')),
+        const SnackBar(
+          content: Text('Barcode is not in this stocktake scope.'),
+        ),
       );
       return;
     }
     final itemId = match['item_id'] as String;
     setState(() => _matchedItemId = itemId);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Matched ${match['name']}. Enter its physical quantity.')),
+      SnackBar(
+        content: Text('Matched ${match['name']}. Enter its physical quantity.'),
+      ),
     );
   }
 
   Future<void> _saveCount(Map<String, dynamic> item) async {
     final itemId = item['item_id'] as String;
     final quantity = _quantities[itemId]!.text.trim();
-    if (quantity.isEmpty || double.tryParse(quantity) == null ||
+    if (quantity.isEmpty ||
+        double.tryParse(quantity) == null ||
         double.parse(quantity) < 0) {
       setState(() => _error = 'Enter a valid quantity. Zero is allowed.');
       return;
@@ -374,7 +393,8 @@ class _StocktakeCountPageState extends State<StocktakeCountPage> {
         unitCode: item['unit_code'] as String,
         idempotencyKey: _idempotencyKeys.putIfAbsent(
           itemId,
-          () => 'mobile-${widget.stocktake['id']}-$itemId-${DateTime.now().toUtc().microsecondsSinceEpoch}',
+          () =>
+              'mobile-${widget.stocktake['id']}-$itemId-${DateTime.now().toUtc().microsecondsSinceEpoch}',
         ),
       );
       if (mounted) {
@@ -394,7 +414,9 @@ class _StocktakeCountPageState extends State<StocktakeCountPage> {
     final itemId = item['item_id'] as String;
     final observationId = _observationIds[itemId];
     if (observationId == null) {
-      setState(() => _error = 'Save the physical count before attaching evidence.');
+      setState(
+        () => _error = 'Save the physical count before attaching evidence.',
+      );
       return;
     }
     setState(() {
@@ -413,9 +435,7 @@ class _StocktakeCountPageState extends State<StocktakeCountPage> {
         'jpg' || 'jpeg' => 'image/jpeg',
         'png' => 'image/png',
         'webp' => 'image/webp',
-        _ => throw const FormatException(
-            'Choose a JPEG, PNG or WebP image.',
-          ),
+        _ => throw const FormatException('Choose a JPEG, PNG or WebP image.'),
       };
       final bytes = await image.readAsBytes();
       await widget.apiClient.uploadCountEvidence(
@@ -463,114 +483,124 @@ class _StocktakeCountPageState extends State<StocktakeCountPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: Text(widget.stocktake['reference'] as String),
-          actions: [
-            IconButton(
-              tooltip: 'Scan barcode',
-              onPressed: _loading ? null : _scanItem,
-              icon: const Icon(Icons.qr_code_scanner),
-            ),
-          ],
+    appBar: AppBar(
+      title: Text(widget.stocktake['reference'] as String),
+      actions: [
+        IconButton(
+          tooltip: 'Scan barcode',
+          onPressed: _loading ? null : _scanItem,
+          icon: const Icon(Icons.qr_code_scanner),
         ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Text(
-                        'Blind count · ${_saved.length} of ${_scope.length} items saved. '
-                        'Expected quantities are not shown.',
-                      ),
+      ],
+    ),
+    body: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(
+                    'Blind count · ${_saved.length} of ${_scope.length} items saved. '
+                    'Expected quantities are not shown.',
+                  ),
+                ),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(_error!,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.error)),
-                    ),
-                  ..._scope.map((item) {
-                    final itemId = item['item_id'] as String;
-                    final saved = _saved.contains(itemId);
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(item['name'] as String,
-                                style: Theme.of(context).textTheme.titleMedium),
-                            if (_matchedItemId == itemId)
-                              const Text('Barcode matched', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                            Text(
-                              '${item['sku'] ?? item['barcode'] ?? ''} · '
-                              '${item['unit_code']}',
+                ),
+              ..._scope.map((item) {
+                final itemId = item['item_id'] as String;
+                final saved = _saved.contains(itemId);
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item['name'] as String,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        if (_matchedItemId == itemId)
+                          const Text(
+                            'Barcode matched',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                             ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _quantities[itemId],
-                                    enabled: !saved && !_busy,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
+                          ),
+                        Text(
+                          '${item['sku'] ?? item['barcode'] ?? ''} · '
+                          '${item['unit_code']}',
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _quantities[itemId],
+                                enabled: !saved && !_busy,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
                                       decimal: true,
                                     ),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Physical quantity',
-                                      border: OutlineInputBorder(),
-                                    ),
-                                  ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Physical quantity',
+                                  border: OutlineInputBorder(),
                                 ),
-                                const SizedBox(width: 10),
-                                FilledButton(
-                                  onPressed: saved || _busy
-                                      ? null
-                                      : () => _saveCount(item),
-                                  child: Text(saved ? 'Saved' : 'Save'),
-                                ),
-                              ],
+                              ),
                             ),
-                            if (saved) ...[
-                              const SizedBox(height: 8),
-                              OutlinedButton.icon(
-                                onPressed: _busy
-                                    ? null
-                                    : () => _captureEvidence(item),
-                                icon: const Icon(Icons.camera_alt_outlined),
-                                label: const Text('Add photo evidence'),
-                              ),
-                              ...(_evidenceNames[itemId] ?? []).map(
-                                (filename) => Text(
-                                  'Attached: $filename',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ),
-                            ],
+                            const SizedBox(width: 10),
+                            FilledButton(
+                              onPressed: saved || _busy
+                                  ? null
+                                  : () => _saveCount(item),
+                              child: Text(saved ? 'Saved' : 'Save'),
+                            ),
                           ],
                         ),
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 10),
-                  FilledButton.icon(
-                    onPressed: _busy ||
-                            _scope.isEmpty ||
-                            _saved.length != _scope.length
-                        ? null
-                        : _submit,
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: const Text('Submit count round'),
+                        if (saved) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: _busy
+                                ? null
+                                : () => _captureEvidence(item),
+                            icon: const Icon(Icons.camera_alt_outlined),
+                            label: const Text('Add photo evidence'),
+                          ),
+                          ...(_evidenceNames[itemId] ?? []).map(
+                            (filename) => Text(
+                              'Attached: $filename',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ],
+                );
+              }),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed:
+                    _busy || _scope.isEmpty || _saved.length != _scope.length
+                    ? null
+                    : _submit,
+                icon: const Icon(Icons.check_circle_outline),
+                label: const Text('Submit count round'),
               ),
-      );
+            ],
+          ),
+  );
 }
 
 class _BarcodeScannerPage extends StatefulWidget {
@@ -585,15 +615,15 @@ class _BarcodeScannerPageState extends State<_BarcodeScannerPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Barcode scanner')),
-        body: MobileScanner(
-          onDetect: (capture) {
-            if (_handled || capture.barcodes.isEmpty) return;
-            final value = capture.barcodes.first.rawValue;
-            if (value == null || value.isEmpty) return;
-            _handled = true;
-            Navigator.of(context).pop(value);
-          },
-        ),
-      );
+    appBar: AppBar(title: const Text('Barcode scanner')),
+    body: MobileScanner(
+      onDetect: (capture) {
+        if (_handled || capture.barcodes.isEmpty) return;
+        final value = capture.barcodes.first.rawValue;
+        if (value == null || value.isEmpty) return;
+        _handled = true;
+        Navigator.of(context).pop(value);
+      },
+    ),
+  );
 }

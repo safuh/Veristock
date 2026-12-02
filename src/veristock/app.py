@@ -2,11 +2,13 @@
 
 from collections.abc import Callable
 from datetime import timedelta
+from pathlib import Path
 from typing import cast
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ExceptionHandler
@@ -101,4 +103,27 @@ def create_app(
     app.add_exception_handler(Exception, unhandled_error_handler)
 
     app.include_router(api_router, prefix=resolved.api_prefix)
+
+    # The production container bundles the React PWA with the API so browser
+    # authentication cookies and /api requests remain same-origin.
+    web_dist = (Path.cwd() / "web-dist").resolve()
+    index_file = web_dist / "index.html"
+    if index_file.is_file():
+
+        @app.get("/", include_in_schema=False)
+        async def web_index() -> FileResponse:
+            return FileResponse(index_file)
+
+        @app.get("/{web_path:path}", include_in_schema=False)
+        async def web_fallback(web_path: str) -> FileResponse:
+            api_path = resolved.api_prefix.strip("/")
+            if web_path == api_path or web_path.startswith(f"{api_path}/"):
+                raise HTTPException(status_code=404, detail="Not found")
+            candidate = (web_dist / web_path).resolve()
+            if candidate.is_relative_to(web_dist) and candidate.is_file():
+                return FileResponse(candidate)
+            if Path(web_path).suffix:
+                raise HTTPException(status_code=404, detail="Not found")
+            return FileResponse(index_file)
+
     return app

@@ -52,6 +52,34 @@ def test_not_found_uses_error_envelope() -> None:
     assert body["request_id"] == response.headers["X-Request-ID"]
 
 
+def test_compiled_web_app_and_spa_routes_are_served(
+    tmp_path, monkeypatch
+) -> None:
+    web_dist = tmp_path / "web-dist"
+    assets = web_dist / "assets"
+    assets.mkdir(parents=True)
+    (web_dist / "index.html").write_text(
+        "<!doctype html><html><head><title>Veristock One</title></head></html>"
+    )
+    (assets / "app.js").write_text("console.log('Veristock');")
+    monkeypatch.chdir(tmp_path)
+
+    with TestClient(create_app(make_settings())) as client:
+        root = client.get("/")
+        route = client.get("/inventory/items")
+        asset = client.get("/assets/app.js")
+        missing_api = client.get("/api/not-a-real-route")
+
+    assert root.status_code == 200
+    assert "<title>Veristock One</title>" in root.text
+    assert route.status_code == 200
+    assert "<title>Veristock One</title>" in route.text
+    assert asset.status_code == 200
+    assert "Veristock" in asset.text
+    assert missing_api.status_code == 404
+    assert missing_api.json()["error"]["code"] == "not_found"
+
+
 def test_cors_policy_is_explicit() -> None:
     with TestClient(create_app(make_settings())) as client:
         response = client.options(

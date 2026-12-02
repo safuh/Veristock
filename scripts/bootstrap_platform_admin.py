@@ -58,7 +58,7 @@ async def bootstrap() -> None:
             else:
                 platform = Organization(
                     kind="platform",
-                    legal_name="Veristock Inventory Solutions Ltd.",
+                    legal_name="Veristock",
                     trading_name="Veristock",
                     timezone="Africa/Nairobi",
                 )

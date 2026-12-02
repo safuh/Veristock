@@ -46,8 +46,9 @@ class _VeristockAppState extends ConsumerState<VeristockApp> {
     setState(() {
       _identifier = identity['identifier'] as String;
       _organizations = organizations;
-      _selectedOrganization =
-          organizations.isEmpty ? null : organizations.first;
+      _selectedOrganization = organizations.isEmpty
+          ? null
+          : organizations.first;
       _error = null;
     });
   }
@@ -58,10 +59,9 @@ class _VeristockAppState extends ConsumerState<VeristockApp> {
       _error = null;
     });
     try {
-      final identity = await ref.read(apiClientProvider).signIn(
-            identifier: identifier,
-            password: password,
-          );
+      final identity = await ref
+          .read(apiClientProvider)
+          .signIn(identifier: identifier, password: password);
       _applyIdentity(identity);
     } on DioException catch (error) {
       setState(() => _error = _apiError(error));
@@ -110,21 +110,18 @@ class _VeristockAppState extends ConsumerState<VeristockApp> {
       home: _loading
           ? const _LoadingPage()
           : _identifier == null
-              ? _LoginPage(error: _error, onSubmit: _signIn)
-              : _selectedOrganization == null
-                  ? _NoOrganizationPage(
-                      identifier: _identifier!,
-                      onSignOut: _signOut,
-                    )
-                  : StocktakingHomePage(
-                      identifier: _identifier!,
-                      apiClient: ref.read(apiClientProvider),
-                      organizations: _organizations,
-                      selectedOrganization: _selectedOrganization!,
-                      onOrganizationChanged: (organization) =>
-                          setState(() => _selectedOrganization = organization),
-                      onSignOut: _signOut,
-                    ),
+          ? _LoginPage(error: _error, onSubmit: _signIn)
+          : _selectedOrganization == null
+          ? _NoOrganizationPage(identifier: _identifier!, onSignOut: _signOut)
+          : StocktakingHomePage(
+              identifier: _identifier!,
+              apiClient: ref.read(apiClientProvider),
+              organizations: _organizations,
+              selectedOrganization: _selectedOrganization!,
+              onOrganizationChanged: (organization) =>
+                  setState(() => _selectedOrganization = organization),
+              onSignOut: _signOut,
+            ),
     );
   }
 }
@@ -133,9 +130,8 @@ class _LoadingPage extends StatelessWidget {
   const _LoadingPage();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: CircularProgressIndicator()));
 }
 
 class _LoginPage extends StatefulWidget {
@@ -170,77 +166,76 @@ class _LoginPageState extends State<_LoginPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Icon(Icons.inventory_2_outlined, size: 52),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Veristock Field',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Sign in to your assigned stocktaking workspace.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 28),
-                      TextFormField(
-                        controller: _identifier,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email or username',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) =>
-                            value == null || value.trim().isEmpty
-                                ? 'Enter your account identifier'
-                                : null,
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _password,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Password',
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) => value == null || value.isEmpty
-                            ? 'Enter your password'
-                            : null,
-                        onFieldSubmitted: (_) => _submit(),
-                      ),
-                      if (widget.error != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          widget.error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      FilledButton(
-                        onPressed: _submitting ? null : _submit,
-                        child: Text(_submitting ? 'Signing in…' : 'Sign in'),
-                      ),
-                    ],
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.inventory_2_outlined, size: 52),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Veristock Field',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                    textAlign: TextAlign.center,
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Sign in to your assigned stocktaking workspace.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 28),
+                  TextFormField(
+                    controller: _identifier,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Email or username',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter your account identifier'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _password,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Password',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) => value == null || value.isEmpty
+                        ? 'Enter your password'
+                        : null,
+                    onFieldSubmitted: (_) => _submit(),
+                  ),
+                  if (widget.error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      widget.error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: _submitting ? null : _submit,
+                    child: Text(_submitting ? 'Signing in…' : 'Sign in'),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _NoOrganizationPage extends StatelessWidget {
@@ -254,25 +249,22 @@ class _NoOrganizationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Veristock Field')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.domain_disabled_outlined, size: 48),
-                const SizedBox(height: 12),
-                const Text('No active organization assigned'),
-                Text('Signed in as $identifier'),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                  onPressed: onSignOut,
-                  child: const Text('Sign out'),
-                ),
-              ],
-            ),
-          ),
+    appBar: AppBar(title: const Text('Veristock Field')),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.domain_disabled_outlined, size: 48),
+            const SizedBox(height: 12),
+            const Text('No active organization assigned'),
+            Text('Signed in as $identifier'),
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: onSignOut, child: const Text('Sign out')),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

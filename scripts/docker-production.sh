@@ -4,6 +4,7 @@ set -euo pipefail
 COMPOSE=(docker compose -f docker/compose.production.yml)
 
 : "${DATABASE_URL:?DATABASE_URL must be set}"
+: "${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}"
 
 "${COMPOSE[@]}" build
 "${COMPOSE[@]}" run --rm api alembic upgrade head

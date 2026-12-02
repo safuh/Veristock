@@ -30,8 +30,8 @@ def test_batch_receiving_fefo_issue_and_quarantine(tmp_path) -> None:
     database_url = f"sqlite+aiosqlite:///{tmp_path / 'batches.db'}"
     engine = create_async_engine(database_url)
     factory = async_sessionmaker(engine, expire_on_commit=False)
-    user_id, org_id, branch_id, item_id = (str(uuid4()) for _ in range(4))
-    membership_id, role_id = str(uuid4()), str(uuid4())
+    user_id, reviewer_id, org_id, branch_id, item_id = (str(uuid4()) for _ in range(5))
+    membership_id, reviewer_membership_id, role_id = (str(uuid4()) for _ in range(3))
     permissions = {
         code: str(uuid4()) for code in ("inventory.manage", "inventory.read", "sales.record")
     }
@@ -43,14 +43,22 @@ def test_batch_receiving_fefo_issue_and_quarantine(tmp_path) -> None:
             session.add_all(
                 [
                     User(id=user_id, identifier="batch@example.com", password_hash="x"),
+                    User(id=reviewer_id, identifier="reviewer@example.com", password_hash="x"),
                     Organization(id=org_id, kind="client", legal_name="Batch Tenant"),
                     OrganizationMembership(
                         id=membership_id, organization_id=org_id, user_id=user_id, status="active"
+                    ),
+                    OrganizationMembership(
+                        id=reviewer_membership_id,
+                        organization_id=org_id,
+                        user_id=reviewer_id,
+                        status="active",
                     ),
                     Role(
                         id=role_id, code="client_operator", name="Client Operator", scope="client"
                     ),
                     MembershipRole(membership_id=membership_id, role_id=role_id),
+                    MembershipRole(membership_id=reviewer_membership_id, role_id=role_id),
                     Branch(id=branch_id, organization_id=org_id, code="MAIN", name="Main"),
                     InventoryItem(
                         id=item_id,
@@ -72,6 +80,8 @@ def test_batch_receiving_fefo_issue_and_quarantine(tmp_path) -> None:
     tokens = TokenService("x" * 32)
     token = tokens.create(user_id, timedelta(minutes=10), token_type="access")
     headers = {"Authorization": f"Bearer {token}", "X-Organization-ID": org_id}
+    reviewer_token = tokens.create(reviewer_id, timedelta(minutes=10), token_type="access")
+    reviewer_headers = {"Authorization": f"Bearer {reviewer_token}", "X-Organization-ID": org_id}
     today = date.today()
     with TestClient(create_app(settings, access_token_service=tokens)) as client:
         later = client.post(
@@ -195,6 +205,69 @@ def test_batch_receiving_fefo_issue_and_quarantine(tmp_path) -> None:
         assert expired_line["risk_bucket"] == "expired"
         assert Decimal(expired_line["uncosted_quantity"]) == Decimal("2.0000")
         assert expiry_data["valuation_policy"].startswith("remaining_fifo_cost_layers_only")
+
+        # Write-offs require independent approval and post stock plus FIFO cost atomically.
+        writeoff = client.post(
+            "/api/inventory/writeoffs",
+            headers=headers,
+            json={
+                "reference": "WO-EXPIRED-001",
+                "branch_id": branch_id,
+                "reason": "Dispose of expired product after inspection",
+                "idempotency_key": "writeoff-expired-request-01",
+                "lines": [
+                    {
+                        "item_id": item_id,
+                        "batch_id": expired.json()["id"],
+                        "quantity": "1",
+                        "reason_code": "expired",
+                        "evidence_reference": "inspection:EX-001",
+                    }
+                ],
+            },
+        )
+        assert writeoff.status_code == 201, writeoff.text
+        writeoff_id = writeoff.json()["id"]
+        submitted = client.post(f"/api/inventory/writeoffs/{writeoff_id}/submit", headers=headers)
+        assert submitted.status_code == 200, submitted.text
+        self_approval = client.post(
+            f"/api/inventory/writeoffs/{writeoff_id}/approve",
+            headers=headers,
+            json={"reason": "Cannot approve my own request"},
+        )
+        assert self_approval.status_code == 403
+        approved = client.post(
+            f"/api/inventory/writeoffs/{writeoff_id}/approve",
+            headers=reviewer_headers,
+            json={"reason": "Expiry verified against physical label"},
+        )
+        assert approved.status_code == 200, approved.text
+        assert approved.json()["status"] == "approved"
+        posted = client.post(
+            f"/api/inventory/writeoffs/{writeoff_id}/post", headers=reviewer_headers
+        )
+        assert posted.status_code == 200, posted.text
+        assert posted.json()["status"] == "posted"
+        posted_replay = client.post(
+            f"/api/inventory/writeoffs/{writeoff_id}/post", headers=reviewer_headers
+        )
+        assert posted_replay.status_code == 200
+        assert posted_replay.json()["posted_at"] == posted.json()["posted_at"]
+        after_writeoff_batches = client.get(
+            "/api/inventory/batches", headers=headers, params={"item_id": item_id}
+        )
+        expired_after = next(
+            row for row in after_writeoff_batches.json() if row["id"] == expired.json()["id"]
+        )
+        assert Decimal(expired_after["quantity_on_hand"]) == Decimal("1.0000")
+        movements = client.get("/api/inventory/movements", headers=headers)
+        writeoff_movements = [
+            row
+            for row in movements.json()
+            if row["source_type"] == "stock_writeoff" and row["source_id"] == writeoff_id
+        ]
+        assert len(writeoff_movements) == 1
+        assert Decimal(writeoff_movements[0]["quantity_delta"]) == Decimal("-1.0000")
 
         issue_payload = {
             "branch_id": branch_id,

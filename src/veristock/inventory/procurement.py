@@ -511,3 +511,109 @@ class InventoryValuationSnapshot(Base):
     line_count: Mapped[int] = mapped_column(Integer, nullable=False)
     valuation_status: Mapped[str] = mapped_column(String(32), nullable=False)
     snapshot_data: Mapped[list[dict[str, object]]] = mapped_column(JSON, nullable=False)
+
+
+class StockWriteOff(Base):
+    """Controlled, maker-checker stock disposal request."""
+
+    __tablename__ = "stock_writeoffs"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft', 'submitted', 'approved', 'rejected', 'posted', 'cancelled')",
+            name="ck_stock_writeoffs_status",
+        ),
+        UniqueConstraint("organization_id", "reference", name="uq_stock_writeoffs_reference"),
+        UniqueConstraint(
+            "organization_id", "idempotency_key", name="uq_stock_writeoffs_idempotency"
+        ),
+        Index("ix_stock_writeoffs_org_status", "organization_id", "status"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    branch_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("branches.id", ondelete="RESTRICT"), nullable=False
+    )
+    reference: Mapped[str] = mapped_column(String(80), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft")
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    requested_by_user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    approved_by_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    posted_by_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="RESTRICT")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lines: Mapped[list["StockWriteOffLine"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
+    decisions: Mapped[list["StockWriteOffDecision"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class StockWriteOffLine(Base):
+    __tablename__ = "stock_writeoff_lines"
+    __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_stock_writeoff_lines_positive_quantity"),
+        CheckConstraint(
+            "reason_code IN ('damaged', 'expired', 'recalled', 'other')",
+            name="ck_stock_writeoff_lines_reason_code",
+        ),
+        UniqueConstraint("writeoff_id", "item_id", "batch_id", name="uq_stock_writeoff_line_scope"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    writeoff_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("stock_writeoffs.id", ondelete="CASCADE"), nullable=False
+    )
+    item_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("inventory_items.id", ondelete="RESTRICT"), nullable=False
+    )
+    batch_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("inventory_batches.id", ondelete="RESTRICT")
+    )
+    quantity: Mapped[Decimal] = mapped_column(Numeric(18, 4), nullable=False)
+    unit_code: Mapped[str] = mapped_column(String(24), nullable=False)
+    reason_code: Mapped[str] = mapped_column(String(16), nullable=False)
+    evidence_reference: Mapped[str | None] = mapped_column(String(500))
+
+
+class StockWriteOffDecision(Base):
+    __tablename__ = "stock_writeoff_decisions"
+    __table_args__ = (
+        CheckConstraint(
+            "decision IN ('approved', 'rejected')", name="ck_stock_writeoff_decisions_type"
+        ),
+        UniqueConstraint("writeoff_id", "actor_user_id", name="uq_stock_writeoff_decision_actor"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    writeoff_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("stock_writeoffs.id", ondelete="CASCADE"), nullable=False
+    )
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)
+    actor_user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    reason: Mapped[str] = mapped_column(String(1000), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

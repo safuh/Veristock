@@ -24,11 +24,13 @@ from .supplier_returns import router as supplier_returns_router
 from .suppliers import router as suppliers_router
 from .transfers import router as transfers_router
 from .workforce import router as workforce_router
+from .writeoffs import router as writeoffs_router
 
 api_router = APIRouter()
 api_router.include_router(health_router)
 api_router.include_router(inventory_router)
 api_router.include_router(batches_router)
+api_router.include_router(writeoffs_router)
 api_router.include_router(transfers_router)
 api_router.include_router(suppliers_router)
 api_router.include_router(supplier_returns_router)

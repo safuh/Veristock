@@ -7,6 +7,12 @@ on:
       - main
       - "feat/**"
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "API base URL including /api"
+        required: false
+        default: "http://10.0.2.2:8000/api"
+        type: string
 
 permissions:
   contents: read
@@ -26,7 +32,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -83,7 +89,7 @@ jobs:
         with:
           node-version: "22"
       - name: Install frontend dependencies
-        run: npm install
+        run: npm ci
       - name: Build browser application
         run: npm run build
 
@@ -107,7 +113,7 @@ jobs:
             flutter create --platforms=android --project-name=veristock_mobile --org=com.veristock .
           fi
       - name: Install Flutter dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Format Dart sources
         run: dart format lib test
       - name: Analyze Flutter application
@@ -115,4 +121,29 @@ jobs:
       - name: Run Flutter tests
         run: flutter test
       - name: Build Android debug APK
-        run: flutter build apk --debug
+        env:
+          API_BASE_URL: ${{ github.event.inputs.api_base_url || 'http://10.0.2.2:8000/api' }}
+        run: flutter build apk --debug --dart-define=API_BASE_URL="$API_BASE_URL"
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: veristock-android-debug
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  container:
+    name: Production container / API + React PWA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: false
+          tags: veristock-one:ci

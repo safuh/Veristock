@@ -5,11 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101c2c" />
     <link rel="icon" type="image/svg+xml" href="/veristock-icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="description" content="Veristock inventory intelligence and stocktaking workspace." />
     <title>Veristock One</title>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+        });
+      }
+    </script>
   </body>
 </html>

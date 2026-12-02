@@ -16,10 +16,10 @@ class Organization {
   String get displayName => tradingName ?? legalName;
 
   factory Organization.fromJson(Map<String, dynamic> json) => Organization(
-        id: json['id'] as String,
-        kind: json['kind'] as String,
-        legalName: json['legal_name'] as String,
-        tradingName: json['trading_name'] as String?,
-        timezone: json['timezone'] as String,
-      );
+    id: json['id'] as String,
+    kind: json['kind'] as String,
+    legalName: json['legal_name'] as String,
+    tradingName: json['trading_name'] as String?,
+    timezone: json['timezone'] as String,
+  );
 }

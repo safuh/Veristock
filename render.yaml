@@ -1,0 +1,55 @@
+services:
+  - type: web
+    name: veristock-one
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb
+    branch: feat/integrated-no-ai
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/ready
+    preDeployCommand: alembic upgrade head
+    autoDeployTrigger: checksPass
+    disk:
+      name: veristock-evidence
+      mountPath: /var/data
+      sizeGB: 10
+    envVars:
+      - key: APP_NAME
+        value: Veristock One
+      - key: APP_VERSION
+        value: 0.1.0
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: ALLOW_SELF_REGISTRATION
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: veristock-postgres
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: LOG_LEVEL
+        value: INFO
+      - key: LOG_JSON
+        value: "true"
+      - key: CORS_ORIGINS
+        value: "[]"
+      - key: CORS_ALLOW_CREDENTIALS
+        value: "false"
+      - key: STOCKTAKE_EVIDENCE_STORAGE_DIR
+        value: /var/data/stocktake-evidence
+      - key: STOCKTAKE_EVIDENCE_MAX_BYTES
+        value: "8388608"
+
+databases:
+  - name: veristock-postgres
+    region: frankfurt
+    plan: 0.5c-1g
+    postgresMajorVersion: "17"
+    databaseName: veristock
+    user: veristock
+    diskSizeGB: 5
+    ipAllowList: []

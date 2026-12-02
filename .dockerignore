@@ -11,6 +11,14 @@ dist
 build
 *.egg-info
 .env
+.env.*
+!.env.example
+web/.env*
 *.db
 *.sqlite
 *.sqlite3
+web/node_modules
+web/dist
+mobile
+node_modules
+.data

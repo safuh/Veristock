@@ -11,6 +11,20 @@ from veristock.core.database import (
 )
 
 
+@pytest.mark.parametrize(
+    "database_url",
+    [
+        "postgres://user:password@localhost:5432/veristock",
+        "postgresql://user:password@localhost:5432/veristock",
+    ],
+)
+def test_postgres_connection_urls_use_asyncpg(database_url: str) -> None:
+    settings = Settings(database_url=database_url)
+    assert settings.database_url == (
+        "postgresql+asyncpg://user:password@localhost:5432/veristock"
+    )
+
+
 @pytest.mark.asyncio
 async def test_session_scope_commits() -> None:
     engine = create_engine(Settings.for_profile("test"))

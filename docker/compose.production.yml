@@ -8,12 +8,17 @@ services:
       APP_VERSION: ${APP_VERSION:-0.1.0}
       ENVIRONMENT: production
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
+      STOCKTAKE_EVIDENCE_STORAGE_DIR: /var/data/stocktake-evidence
+      STOCKTAKE_EVIDENCE_MAX_BYTES: ${STOCKTAKE_EVIDENCE_MAX_BYTES:-8388608}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_JSON: "true"
       CORS_ORIGINS: ${CORS_ORIGINS:-[]}
       CORS_ALLOW_CREDENTIALS: ${CORS_ALLOW_CREDENTIALS:-false}
     ports:
       - "${APP_PORT:-8000}:8000"
+    volumes:
+      - evidence_data:/var/data/stocktake-evidence
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/live', timeout=2)"]
@@ -21,3 +26,6 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+volumes:
+  evidence_data:

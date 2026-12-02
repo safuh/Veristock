@@ -7,26 +7,27 @@ import '../config/app_config.dart';
 
 class ApiClient {
   ApiClient()
-      : _dio = Dio(
-          BaseOptions(
-            baseUrl: AppConfig.apiBaseUrl,
-            connectTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 20),
-            headers: const {'Accept': 'application/json'},
-          ),
+    : _dio = Dio(
+        BaseOptions(
+          baseUrl: AppConfig.apiBaseUrl,
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 20),
+          headers: const {'Accept': 'application/json'},
         ),
-        _refreshDio = Dio(
-          BaseOptions(
-            baseUrl: AppConfig.apiBaseUrl,
-            connectTimeout: const Duration(seconds: 15),
-            receiveTimeout: const Duration(seconds: 20),
-            headers: const {'Accept': 'application/json'},
-          ),
-        ) {
+      ),
+      _refreshDio = Dio(
+        BaseOptions(
+          baseUrl: AppConfig.apiBaseUrl,
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 20),
+          headers: const {'Accept': 'application/json'},
+        ),
+      ) {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final isAuthenticationRoute = options.path.endsWith('/auth/login') ||
+          final isAuthenticationRoute =
+              options.path.endsWith('/auth/login') ||
               options.path.endsWith('/auth/refresh') ||
               options.path.endsWith('/auth/logout');
           if (!isAuthenticationRoute) {
@@ -39,7 +40,8 @@ class ApiClient {
         },
         onError: (error, handler) async {
           final options = error.requestOptions;
-          final isAuthenticationRoute = options.path.endsWith('/auth/login') ||
+          final isAuthenticationRoute =
+              options.path.endsWith('/auth/login') ||
               options.path.endsWith('/auth/refresh') ||
               options.path.endsWith('/auth/logout');
           if (error.response?.statusCode == 401 &&
@@ -108,7 +110,9 @@ class ApiClient {
       );
       final data = response.data;
       if (data == null || data['access_token'] is! String) {
-        throw const FormatException('Refresh response did not contain an access token');
+        throw const FormatException(
+          'Refresh response did not contain an access token',
+        );
       }
       await _saveTokens(data);
       return data['access_token'] as String;
@@ -133,17 +137,20 @@ class ApiClient {
     return response.data!;
   }
 
-  Future<List<Map<String, dynamic>>> listStocktakes(String organizationId) async {
+  Future<List<Map<String, dynamic>>> listStocktakes(
+    String organizationId,
+  ) async {
     final token = await _requiredAccessToken();
     final response = await _dio.get<List<dynamic>>(
       '/stocktakes',
-      options: Options(headers: {
-        'Authorization': 'Bearer $token',
-        'X-Organization-ID': organizationId,
-      }),
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+          'X-Organization-ID': organizationId,
+        },
+      ),
     );
-    return (response.data ?? const [])
-        .cast<Map<String, dynamic>>();
+    return (response.data ?? const []).cast<Map<String, dynamic>>();
   }
 
   Future<List<Map<String, dynamic>>> stocktakeScope(
@@ -153,13 +160,14 @@ class ApiClient {
     final token = await _requiredAccessToken();
     final response = await _dio.get<List<dynamic>>(
       '/stocktakes/$stocktakeId/scope',
-      options: Options(headers: {
-        'Authorization': 'Bearer $token',
-        'X-Organization-ID': organizationId,
-      }),
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+          'X-Organization-ID': organizationId,
+        },
+      ),
     );
-    return (response.data ?? const [])
-        .cast<Map<String, dynamic>>();
+    return (response.data ?? const []).cast<Map<String, dynamic>>();
   }
 
   Future<List<Map<String, dynamic>>> myStocktakeObservations(
@@ -169,10 +177,12 @@ class ApiClient {
     final token = await _requiredAccessToken();
     final response = await _dio.get<List<dynamic>>(
       '/stocktakes/$stocktakeId/my-observations',
-      options: Options(headers: {
-        'Authorization': 'Bearer $token',
-        'X-Organization-ID': organizationId,
-      }),
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+          'X-Organization-ID': organizationId,
+        },
+      ),
     );
     return (response.data ?? const []).cast<Map<String, dynamic>>();
   }
@@ -185,10 +195,12 @@ class ApiClient {
     final token = await _requiredAccessToken();
     final response = await _dio.get<List<dynamic>>(
       '/stocktakes/$stocktakeId/observations/$observationId/evidence',
-      options: Options(headers: {
-        'Authorization': 'Bearer $token',
-        'X-Organization-ID': organizationId,
-      }),
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+          'X-Organization-ID': organizationId,
+        },
+      ),
     );
     return (response.data ?? const []).cast<Map<String, dynamic>>();
   }
@@ -210,10 +222,12 @@ class ApiClient {
         'unit_code': unitCode,
         'idempotency_key': idempotencyKey,
       },
-      options: Options(headers: {
-        'Authorization': 'Bearer $token',
-        'X-Organization-ID': organizationId,
-      }),
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+          'X-Organization-ID': organizationId,
+        },
+      ),
     );
     return response.data!;
   }
@@ -249,10 +263,12 @@ class ApiClient {
     await _dio.post<void>(
       '/stocktakes/$stocktakeId/submit',
       data: const {},
-      options: Options(headers: {
-        'Authorization': 'Bearer $token',
-        'X-Organization-ID': organizationId,
-      }),
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+          'X-Organization-ID': organizationId,
+        },
+      ),
     );
   }
 

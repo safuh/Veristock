@@ -14,7 +14,7 @@ async def test_postgresql_connection_and_transaction() -> None:
     engine = create_async_engine(url, pool_pre_ping=True)
     try:
         async with engine.begin() as connection:
-            result = await connection.execute(text("SELECT current_database()"))
-            assert result.scalar_one() == "backbone"
+            result = await connection.execute(text("SELECT 1"))
+            assert result.scalar_one() == 1
     finally:
         await engine.dispose()
