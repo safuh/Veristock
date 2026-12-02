@@ -45,6 +45,18 @@ type CurrentUser = {
   organizations: Organization[];
 };
 
+type ApiErrorPayload = {
+  detail?: string;
+  error?: { code?: string; message?: string; details?: unknown };
+};
+
+function apiErrorMessage(payload: ApiErrorPayload, fallback: string): string {
+  if (payload.error?.code === "identifier_exists") {
+    return "This email is already registered. Switch to Sign in and use your existing password.";
+  }
+  return payload.error?.message ?? payload.detail ?? fallback;
+}
+
 async function request<T>(path: string, token: string, organizationId?: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
@@ -52,8 +64,8 @@ async function request<T>(path: string, token: string, organizationId?: string, 
   if (init.body) headers.set("Content-Type", "application/json");
   const response = await fetch(`${API}${path}`, { ...init, headers, credentials: "include" });
   if (!response.ok) {
-    const payload = await response.json().catch(() => ({})) as { detail?: string };
-    throw new Error(payload.detail ?? `Request failed (${response.status})`);
+    const payload = await response.json().catch(() => ({})) as ApiErrorPayload;
+    throw new Error(apiErrorMessage(payload, "Request failed (" + response.status + ")"));
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -110,8 +122,8 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: email, password })
       });
-      const data = await response.json() as { access_token?: string; detail?: string };
-      if (!response.ok || !data.access_token) throw new Error(data.detail ?? "Sign-in failed");
+      const data = await response.json() as { access_token?: string } & ApiErrorPayload;
+      if (!response.ok || !data.access_token) throw new Error(apiErrorMessage(data, "Sign-in failed"));
       setToken(data.access_token);
       await loadIdentity(data.access_token);
     } catch (reason) {
@@ -131,15 +143,15 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: email.trim().toLowerCase(), password })
       });
-      const payload = await response.json() as { detail?: string };
-      if (!response.ok) throw new Error(payload.detail ?? "Account creation failed");
+      const payload = await response.json() as ApiErrorPayload;
+      if (!response.ok) throw new Error(apiErrorMessage(payload, "Account creation failed"));
       const loginResponse = await fetch(`${API}/auth/browser/login`, {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: email.trim().toLowerCase(), password })
       });
-      const data = await loginResponse.json() as { access_token?: string; detail?: string };
-      if (!loginResponse.ok || !data.access_token) throw new Error(data.detail ?? "Account created. Please sign in.");
+      const data = await loginResponse.json() as { access_token?: string } & ApiErrorPayload;
+      if (!loginResponse.ok || !data.access_token) throw new Error(apiErrorMessage(data, "Account created. Please sign in."));
       setToken(data.access_token);
       await loadIdentity(data.access_token);
     } catch (reason) {
@@ -161,8 +173,8 @@ function App() {
           ...(invitePassword ? { password: invitePassword } : {})
         })
       });
-      const accepted = await response.json() as { identifier?: string; detail?: string };
-      if (!response.ok || !accepted.identifier) throw new Error(accepted.detail ?? "Invitation could not be accepted");
+      const accepted = await response.json() as { identifier?: string } & ApiErrorPayload;
+      if (!response.ok || !accepted.identifier) throw new Error(apiErrorMessage(accepted, "Invitation could not be accepted"));
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
       setEmail(accepted.identifier);
       if (invitePassword) {
@@ -171,8 +183,8 @@ function App() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ identifier: accepted.identifier, password: invitePassword })
         });
-        const data = await loginResponse.json() as { access_token?: string; detail?: string };
-        if (!loginResponse.ok || !data.access_token) throw new Error(data.detail ?? "Invitation accepted. Please sign in.");
+        const data = await loginResponse.json() as { access_token?: string } & ApiErrorPayload;
+        if (!loginResponse.ok || !data.access_token) throw new Error(apiErrorMessage(data, "Invitation accepted. Please sign in."));
         setToken(data.access_token);
         await loadIdentity(data.access_token);
       } else {
@@ -995,8 +1007,8 @@ function ClientDashboard({ token, organization }: { token: string; organization:
       },
     );
     if (!response.ok) {
-      const payload = await response.json().catch(() => ({})) as { detail?: string };
-      throw new Error(payload.detail ?? `Evidence upload failed (${response.status})`);
+      const payload = await response.json().catch(() => ({})) as ApiErrorPayload;
+      throw new Error(apiErrorMessage(payload, "Evidence upload failed (" + response.status + ")"));
     }
     const evidence = await response.json() as StocktakeEvidenceRecord;
     setEvidenceByItem((current) => ({
