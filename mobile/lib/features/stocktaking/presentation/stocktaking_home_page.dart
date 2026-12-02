@@ -106,10 +106,10 @@ class _StocktakingHomePageState extends State<StocktakingHomePage> {
           onPressed: _loadStocktakes,
           icon: const Icon(Icons.refresh),
         ),
-        IconButton(
-          tooltip: 'Sign out',
+        TextButton.icon(
           onPressed: widget.onSignOut,
-          icon: const Icon(Icons.logout),
+          icon: const Icon(Icons.logout, size: 18),
+          label: const Text('Sign out'),
         ),
       ],
     ),

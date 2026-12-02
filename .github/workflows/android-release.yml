@@ -57,8 +57,8 @@ jobs:
       - name: Publish public APK download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v0.1.0-beta.1
-          name: Veristock Android Beta 1
+          tag_name: ${{ github.ref_name }}
+          name: Veristock Android ${{ github.ref_name }}
           prerelease: true
           generate_release_notes: true
           body: |
@@ -66,5 +66,6 @@ jobs:
 
             - Connects to the live Veristock production API.
             - This preview APK is debug-signed for direct testing and is not a Play Store release.
+            - See the User & Operations Handbook on the production homepage.
             - Android may ask you to allow installation from your browser or file manager.
           files: release-assets/veristock-android.apk

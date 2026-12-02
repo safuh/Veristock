@@ -256,7 +256,7 @@ function Login(props: {
   const [slide, setSlide] = useState(0);
   const slides = [
     { tag: "INVENTORY, WITHOUT BLIND SPOTS", title: "Know your stock. Own every decision.", copy: "Live inventory visibility across every branch, team and transaction.", icon: "◈" },
-    { tag: "COUNT WITH CONFIDENCE", title: "Field-ready stocktaking.", copy: "Guided counts, evidence capture and supervisor review — online or offline.", icon: "⌗" },
+    { tag: "COUNT WITH CONFIDENCE", title: "Field-ready stocktaking.", copy: "Guided blind counts, evidence capture and independent supervisor review.", icon: "⌗" },
     { tag: "OPERATE AT SCALE", title: "One ledger. Every location.", copy: "A connected operational picture from receiving to reconciliation.", icon: "↗" },
   ];
   useEffect(() => {
@@ -287,9 +287,9 @@ function Login(props: {
       </div>
       <div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" />
       <div className="hero-data-card data-card-one"><span>STOCK VISIBILITY</span><strong>REAL-TIME</strong><div className="mini-bars"><i/><i/><i/><i/><i/><i/><i/><i/></div></div>
-      <div className="hero-data-card data-card-two"><span>FIELD OPERATIONS</span><strong>{slides[slide].icon} &nbsp;CONNECTED</strong><small>Web · Android · Offline-ready</small></div>
+      <div className="hero-data-card data-card-two"><span>FIELD OPERATIONS</span><strong>{slides[slide].icon} &nbsp;CONNECTED</strong><small>Web · Android · Secure online sync</small></div>
       <div className="auth-slide-controls">{slides.map((item, index) => <button key={item.tag} aria-label={`Show feature ${index + 1}`} className={slide === index ? "active" : ""} onClick={() => setSlide(index)} />)}</div>
-      <footer className="auth-showcase-foot"><span>BUILT FOR THE REAL WORLD.</span><a className="android-download" href="https://github.com/safuh/Veristock/releases/download/android-v0.1.0-beta.1/veristock-android.apk" target="_blank" rel="noreferrer">DOWNLOAD ANDROID APP <b>↓ APK</b></a><span>VERISTOCK ONE <b>© 2026</b></span></footer>
+      <footer className="auth-showcase-foot"><span>BUILT FOR THE REAL WORLD.</span><a className="android-download" href="https://github.com/safuh/Veristock/releases/download/android-v0.1.0-beta.2/veristock-android.apk" target="_blank" rel="noreferrer">DOWNLOAD ANDROID APP <b>↓ APK</b></a><a className="handbook-link" href="/user-handbook.md" target="_blank" rel="noreferrer">USER HANDBOOK ↗</a><span>VERISTOCK ONE <b>© 2026</b></span></footer>
     </section>
     <section className="auth-form-stage">
       <div className="auth-card">
@@ -449,6 +449,7 @@ function Workspace({ token, user, organization, onSelectOrganization, onSignOut 
             {user.organizations.map((org) => <option value={org.id} key={org.id}>{org.trading_name ?? org.legal_name}</option>)}
           </select>}
           <span className="live-dot">●</span><span className="muted">Connected</span>
+          <button type="button" className="topbar-signout" onClick={onSignOut}>↪ <span>Sign out</span></button>
         </div>
       </header>
       {isPlatform

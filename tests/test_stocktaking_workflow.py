@@ -36,11 +36,11 @@ from veristock.stocktaking.models import StocktakeObservation
 def test_blind_stocktake_capture_submit_and_recount(tmp_path) -> None:
     import asyncio
 
-    async def seed(database_url: str) -> tuple[str, str, str, str, str, str]:
+    async def seed(database_url: str) -> tuple[str, str, str, str, str, str, str]:
         engine = create_async_engine(database_url)
         factory = async_sessionmaker(engine, expire_on_commit=False)
-        user_id, supervisor_id, unassigned_user_id, org_id, branch_id, item_id = (
-            str(uuid4()) for _ in range(6)
+        user_id, supervisor_id, unassigned_user_id, org_id, branch_id, other_branch_id, item_id = (
+            str(uuid4()) for _ in range(7)
         )
         (
             membership_id,
@@ -111,6 +111,12 @@ def test_blind_stocktake_capture_submit_and_recount(tmp_path) -> None:
                             code="MAIN",
                             name="Main",
                         ),
+                        Branch(
+                            id=other_branch_id,
+                            organization_id=org_id,
+                            code="OTHER",
+                            name="Other branch",
+                        ),
                         BranchMembership(
                             id=str(uuid4()),
                             organization_id=org_id,
@@ -173,10 +179,10 @@ def test_blind_stocktake_capture_submit_and_recount(tmp_path) -> None:
                 await session.commit()
         finally:
             await engine.dispose()
-        return user_id, supervisor_id, unassigned_user_id, org_id, branch_id, item_id
+        return user_id, supervisor_id, unassigned_user_id, org_id, branch_id, other_branch_id, item_id
 
     database_url = f"sqlite+aiosqlite:///{tmp_path / 'stocktaking.db'}"
-    user_id, supervisor_id, unassigned_user_id, org_id, branch_id, item_id = asyncio.run(
+    user_id, supervisor_id, unassigned_user_id, org_id, branch_id, other_branch_id, item_id = asyncio.run(
         seed(database_url)
     )
     tokens = TokenService("s" * 32)
@@ -200,6 +206,15 @@ def test_blind_stocktake_capture_submit_and_recount(tmp_path) -> None:
         assert created.status_code == 201
         stocktake_id = created.json()["id"]
         assert created.json()["item_count"] == 1
+        other_branch_stocktake = client.post(
+            "/api/stocktakes",
+            headers=headers,
+            json={"branch_id": other_branch_id, "reference": "ST-OTHER", "blind_count": True},
+        )
+        assert other_branch_stocktake.status_code == 201
+        visible_stocktakes = client.get("/api/stocktakes", headers=headers)
+        assert visible_stocktakes.status_code == 200
+        assert [row["id"] for row in visible_stocktakes.json()] == [stocktake_id]
 
         scope = client.get(f"/api/stocktakes/{stocktake_id}/scope", headers=headers)
         assert scope.status_code == 200

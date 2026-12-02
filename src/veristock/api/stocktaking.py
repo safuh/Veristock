@@ -12,7 +12,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from veristock.api.branch_access import require_branch_assignment
+from veristock.api.branch_access import accessible_branch_ids, require_branch_assignment
 from veristock.identity.authorization import Organization
 from veristock.identity.authorization_dependencies import (
     get_current_user,
@@ -187,12 +187,16 @@ async def create_stocktake(
 @router.get("", response_model=list[StocktakeRead])
 async def list_stocktakes(
     organization: StocktakeReader,
+    user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     branch_id: str | None = None,
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> list[StocktakeRead]:
     statement = select(Stocktake).where(Stocktake.organization_id == organization.id)
+    allowed_branch_ids = await accessible_branch_ids(session, user, organization)
+    if allowed_branch_ids is not None:
+        statement = statement.where(Stocktake.branch_id.in_(allowed_branch_ids))
     if branch_id is not None:
         statement = statement.where(Stocktake.branch_id == branch_id)
     records = list(
