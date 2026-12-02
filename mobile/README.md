@@ -43,6 +43,12 @@ flutter build appbundle --release --dart-define=API_BASE_URL=https://YOUR-VERIST
 
 The CI debug APK is for installation and acceptance testing only; it is not a production-signed release.
 
+## Production acceptance environment
+
+The current hosted API is `https://veristock-one-ul54.onrender.com/api`. The CI debug APK is compiled against this HTTPS endpoint. Sign in with the initial platform-owner account created during deployment; the field app selects the client tenant before the platform organization.
+
+The bootstrap creates a clearly labelled demo workspace with branch `DEMO-001`, item `DEMO-001` (barcode `290000000001`), an opening balance of 25 EA, and an open stocktake `DEMO-ST-001`. This data is for acceptance testing and must not be treated as real inventory.
+
 ## Authentication
 
 The app uses the existing JSON token endpoints. Access and refresh tokens are stored using platform secure storage. Protected requests refresh an expired access token once and coalesce concurrent refresh attempts. Invalid refresh credentials clear the saved session; transient network failures preserve it. Do not persist tokens in shared preferences, logs or local databases.

@@ -46,9 +46,7 @@ class _VeristockAppState extends ConsumerState<VeristockApp> {
     setState(() {
       _identifier = identity['identifier'] as String;
       _organizations = organizations;
-      _selectedOrganization = organizations.isEmpty
-          ? null
-          : organizations.first;
+      _selectedOrganization = preferredFieldOrganization(organizations);
       _error = null;
     });
   }
